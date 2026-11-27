@@ -82,9 +82,6 @@ bpm_revolt_post_toast = {
 	}
 }
 
-# revcell varmap -> determines the cell in the state
-# revcell_progress varmap -> progress to up or down
-
 bpm_shrink_or_grow_in_states = {
 	every_key_in_variable_map = {
 		variable = bpm_revcells
@@ -111,10 +108,16 @@ bpm_shrink_or_grow_in_states = {
 		scope:action = {
 			every_key_in_variable_map = {
 				variable = bpm_revcells
-				bpm_increase_or_shrink_cell_level = yes
+				save_temporary_scope_as = cell_sr
+				scope:country = {
+					random_scope_state = {
+						limit = { state_region = scope:cell_sr }
+						bpm_revcell_weekly_roll = yes
+					}
+				}
 			}
 		}
-		bpm_revolt_spawn_cells_below_front_line = yes
+		bpm_revolt_spawn_cells = yes
 	}
 	else = {
 		random_scope_state = {
@@ -130,22 +133,46 @@ bpm_shrink_or_grow_in_states = {
 
 # this = country
 # scope:action
-bpm_revolt_spawn_cells_below_front_line = {
-	if = {
+bpm_revolt_spawn_cells = {
+	every_scope_state = {
 		limit = {
-			scope:action = { has_variable = bpm_grasp_threshold }
+			turmoil >= 0.25
+			bpm_action_cell_level = 0
+			bpm_revcell_grow_chance > 0
 		}
-		every_scope_state = {
-			limit = {
-				turmoil >= 0.25
-				bpm_action_cell_level = 0
-				bpm_state_grasp_category < scope:action.var:bpm_grasp_threshold
+		random = {
+			chance = bpm_revcell_grow_chance
+			state_region = {
+				bpm_increase_revcell = yes
 			}
-			random = {
-				chance = bpm_revcell_front_line_chance
-				state_region = {
-					bpm_increase_revcell = yes
-				}
+		}
+	}
+}
+
+# this = state
+# scope:country
+# scope:action
+bpm_revcell_weekly_roll = {
+	random_list = {
+		0 = {
+			modifier = {
+				add = bpm_revcell_grow_chance
+			}
+			state_region = {
+				bpm_increase_cell_level = yes
+			}
+		}
+		0 = {
+			modifier = {
+				add = bpm_revcell_shrink_chance
+			}
+			state_region = {
+				bpm_reduce_revcell = yes
+			}
+		}
+		0 = {
+			modifier = {
+				add = bpm_revcell_stay_chance
 			}
 		}
 	}
@@ -280,157 +307,37 @@ bpm_increase_cell_level = {
 	}
 }
 
+# this = state_region
+# scope:country
+# scope:action
 bpm_increase_or_shrink_tt = {
-	if = {
-		limit = { bpm_revcell_below_front_line = yes }
-		custom_tooltip = "bpm_cell_grows_below_front_line"
-	}
-	else_if = {
-		limit = { bpm_revcell_above_front_line = yes }
-		custom_tooltip = "bpm_cell_shrinks_above_front_line"
-	}
-	else = {
-		random_list = {
-			0 = {
-				modifier = {
-					add = bpm_cell_shrinking_chance
-				}
-				custom_tooltip = "bpm_cell_shrinks"
+	save_temporary_scope_as = cell_sr
+	scope:country = {
+		random_scope_state = {
+			limit = { state_region = scope:cell_sr }
+			if = {
+				limit = { bpm_state_reach_category = 1 }
+				custom_tooltip = "bpm_cell_weekly_chances_1"
 			}
-			0 = {
-				modifier = {
-					add = bpm_cell_growth_chance
-				}
-				custom_tooltip = "bpm_cell_grows"
+			else_if = {
+				limit = { bpm_state_reach_category = 2 }
+				custom_tooltip = "bpm_cell_weekly_chances_2"
+			}
+			else_if = {
+				limit = { bpm_state_reach_category = 3 }
+				custom_tooltip = "bpm_cell_weekly_chances_3"
+			}
+			else_if = {
+				limit = { bpm_state_reach_category = 4 }
+				custom_tooltip = "bpm_cell_weekly_chances_4"
+			}
+			else = {
+				custom_tooltip = "bpm_cell_weekly_chances_5"
 			}
 		}
 	}
 }
 
-bpm_increase_or_shrink_cell_level = {
-	remove_global_variable = bpm_progressed
-	if = {
-		limit = {
-			NOT = {
-				scope:action = {
-					is_key_in_variable_map = {
-						name = bpm_revcell_progress
-						target = prev
-					}
-				}
-			}
-		}
-		scope:action = {
-			update_variable_map_value = {
-				name = bpm_revcell_progress
-				key = prev
-				value = bpm_revcell_base_progress
-			}
-		}
-	}
-	bpm_increase_or_shrink_tt = yes
-	save_scope_as = state_region
-	set_local_variable = {
-		name = current_value_p1
-		value = {
-			value = "scope:action.variable_map(bpm_revcell_progress|scope:state_region)"
-			add = 1
-		}
-	}
-	set_local_variable = {
-		name = current_value_m1
-		value = {
-			value = "scope:action.variable_map(bpm_revcell_progress|scope:state_region)"
-			add = -1
-		}
-	}
-	if = {
-		limit = {
-			"scope:action.variable_map(bpm_revcell_progress|scope:state_region)" <= bpm_revcell_progress_min
-		}
-		scope:action = {
-			update_variable_map_value = {
-				name = bpm_revcell_progress
-				key = prev
-				value = bpm_revcell_base_progress
-			}
-		}
-		bpm_reduce_cell_level = yes
-	}
-	else_if = {
-		limit = {
-			"scope:action.variable_map(bpm_revcell_progress|scope:state_region)" >= bpm_revcell_progress_max
-		}
-		scope:action = {
-			update_variable_map_value = {
-				name = bpm_revcell_progress
-				key = prev
-				value = bpm_revcell_base_progress
-			}
-		}
-		bpm_increase_cell_level = yes
-	}
-	else_if = {
-		limit = { bpm_revcell_below_front_line = yes }
-		random = {
-			chance = bpm_revcell_front_line_chance
-			scope:action = {
-				update_variable_map_value = {
-					name = bpm_revcell_progress
-					key = prev
-					value = local_var:current_value_p1
-				}
-			}
-		}
-	}
-	else_if = {
-		limit = { bpm_revcell_above_front_line = yes }
-		random = {
-			chance = bpm_revcell_front_line_chance
-			scope:action = {
-				update_variable_map_value = {
-					name = bpm_revcell_progress
-					key = prev
-					value = local_var:current_value_m1
-				}
-			}
-		}
-	}
-	else = {
-		random = {
-			chance = bpm_revcell_front_line_chance
-			random_list = {
-				0 = {
-					modifier = {
-						add = bpm_cell_shrinking_chance
-					}
-					scope:action = {
-						update_variable_map_value = {
-							name = bpm_revcell_progress
-							key = prev
-							value = local_var:current_value_m1
-						}
-					}
-				}
-				0 = {
-					modifier = {
-						add = bpm_cell_growth_chance
-					}
-					scope:action = {
-						update_variable_map_value = {
-							name = bpm_revcell_progress
-							key = prev
-							value = local_var:current_value_p1
-						}
-					}
-				}
-			}
-		}
-	}
-
-	remove_local_variable = current_value_m1
-	remove_local_variable = current_value_p1
-}
 #========================
 # execution phase
 
@@ -780,69 +687,10 @@ bpm_coalition_revolution_victorious = {
 
 
 #========================
-# grasp widget
+# reach widget
 
 # this = country
-bpm_update_grasp_threshold = {
-	random_list = {
-		1 = {
-			set_variable = {
-				name = bpm_grasp_front_line
-				value = {
-					value = bpm_revolt_front_line_centre
-					add = -1
-					min = 0
-				}
-			}
-		}
-		2 = {
-			set_variable = {
-				name = bpm_grasp_front_line
-				value = bpm_revolt_front_line_centre
-			}
-		}
-		1 = {
-			set_variable = {
-				name = bpm_grasp_front_line
-				value = {
-					value = bpm_revolt_front_line_centre
-					add = 1
-					max = 6
-				}
-			}
-		}
-	}
-	every_in_list = {
-		variable = bpm_active_actions
-		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
-		set_variable = {
-			name = bpm_grasp_threshold
-			value = root.var:bpm_grasp_front_line
-		}
-	}
-	bpm_update_grasp_lists = yes
-}
-
-# this = country
-bpm_init_missing_front_lines = {
-	if = {
-		limit = { has_variable = bpm_grasp_front_line }
-		every_in_list = {
-			variable = bpm_active_actions
-			limit = {
-				var:bpm_action_type ?= flag:bpm_action_revolt
-				NOT = { has_variable = bpm_grasp_threshold }
-			}
-			set_variable = {
-				name = bpm_grasp_threshold
-				value = root.var:bpm_grasp_front_line
-			}
-		}
-	}
-}
-
-# this = country
-bpm_update_grasp_lists = {
+bpm_update_reach_lists = {
 	clear_variable_list = bpm_revolt_actions_gui
 	every_in_list = {
 		variable = bpm_active_actions
@@ -876,122 +724,47 @@ bpm_update_grasp_lists = {
 		}
 	}
 
-	clear_variable_list = bpm_grasp_states_1
-	clear_variable_list = bpm_grasp_states_2
-	clear_variable_list = bpm_grasp_states_3
-	clear_variable_list = bpm_grasp_states_4
-	clear_variable_list = bpm_grasp_states_5
+	clear_variable_list = bpm_reach_states_1
+	clear_variable_list = bpm_reach_states_2
+	clear_variable_list = bpm_reach_states_3
+	clear_variable_list = bpm_reach_states_4
+	clear_variable_list = bpm_reach_states_5
 	clear_variable_list = bpm_revolt_cell_states
-	every_scope_state = {
-		remove_variable = bpm_grasp_sel
-		remove_variable = bpm_grasp_sel_category
-		remove_variable = bpm_grasp_sel_level
-		remove_variable = bpm_gp_legitimacy
-		remove_variable = bpm_gp_turmoil
-		remove_variable = bpm_gp_clout
-		remove_variable = bpm_gp_neighbour_cells
-		remove_variable = bpm_gp_calm_neighbours
-		remove_variable = bpm_gp_capital
-		remove_variable = bpm_gp_unincorporated
-		remove_variable = bpm_gp_cells
-	}
-
 	if = {
 		limit = { has_variable = bpm_revolt_selected_action }
 		var:bpm_revolt_selected_action = { save_scope_as = action }
-		if = {
-			limit = {
-				scope:action = { has_variable = bpm_grasp_threshold }
-			}
-			set_variable = {
-				name = bpm_grasp_threshold
-				value = scope:action.var:bpm_grasp_threshold
-			}
-		}
-		else = {
-			remove_variable = bpm_grasp_threshold
-		}
-		every_scope_state = {
-			set_variable = {
-				name = bpm_grasp_sel
-				value = bpm_state_grasp
-			}
-			set_variable = {
-				name = bpm_grasp_sel_category
-				value = bpm_state_grasp_category
-			}
-			set_variable = {
-				name = bpm_grasp_sel_level
-				value = bpm_action_cell_level
-			}
-			set_variable = {
-				name = bpm_gp_legitimacy
-				value = bpm_grasp_part_legitimacy
-			}
-			set_variable = {
-				name = bpm_gp_turmoil
-				value = bpm_grasp_part_turmoil
-			}
-			set_variable = {
-				name = bpm_gp_clout
-				value = bpm_grasp_part_clout
-			}
-			set_variable = {
-				name = bpm_gp_neighbour_cells
-				value = bpm_grasp_part_neighbour_cells
-			}
-			set_variable = {
-				name = bpm_gp_calm_neighbours
-				value = bpm_grasp_part_calm_neighbours
-			}
-			set_variable = {
-				name = bpm_gp_capital
-				value = bpm_grasp_part_capital
-			}
-			set_variable = {
-				name = bpm_gp_unincorporated
-				value = bpm_grasp_part_unincorporated
-			}
-			set_variable = {
-				name = bpm_gp_cells
-				value = bpm_grasp_part_cells
-			}
-		}
 		ordered_scope_state = {
 			limit = { bpm_state_in_revolt_reach = yes }
-			order_by = var:bpm_grasp_sel
+			order_by = bpm_state_reach
 			max = 10000
 			check_range_bounds = no
 			if = {
-				limit = { var:bpm_grasp_sel_category = 1 }
-				owner = { add_to_variable_list = { name = bpm_grasp_states_1 target = prev } }
+				limit = { bpm_state_reach_category = 1 }
+				owner = { add_to_variable_list = { name = bpm_reach_states_1 target = prev } }
 			}
 			else_if = {
-				limit = { var:bpm_grasp_sel_category = 2 }
-				owner = { add_to_variable_list = { name = bpm_grasp_states_2 target = prev } }
+				limit = { bpm_state_reach_category = 2 }
+				owner = { add_to_variable_list = { name = bpm_reach_states_2 target = prev } }
 			}
 			else_if = {
-				limit = { var:bpm_grasp_sel_category = 3 }
-				owner = { add_to_variable_list = { name = bpm_grasp_states_3 target = prev } }
+				limit = { bpm_state_reach_category = 3 }
+				owner = { add_to_variable_list = { name = bpm_reach_states_3 target = prev } }
 			}
 			else_if = {
-				limit = { var:bpm_grasp_sel_category = 4 }
-				owner = { add_to_variable_list = { name = bpm_grasp_states_4 target = prev } }
+				limit = { bpm_state_reach_category = 4 }
+				owner = { add_to_variable_list = { name = bpm_reach_states_4 target = prev } }
 			}
 			else = {
-				owner = { add_to_variable_list = { name = bpm_grasp_states_5 target = prev } }
+				owner = { add_to_variable_list = { name = bpm_reach_states_5 target = prev } }
 			}
 		}
 		ordered_scope_state = {
-			limit = { var:bpm_grasp_sel_level > 0 }
-			order_by = var:bpm_grasp_sel_level
+			limit = { bpm_action_cell_level > 0 }
+			order_by = bpm_action_cell_level
 			max = 10000
 			check_range_bounds = no
 			owner = { add_to_variable_list = { name = bpm_revolt_cell_states target = prev } }
 		}
 		clear_saved_scope = action
-	}
-	else = {
-		remove_variable = bpm_grasp_threshold
 	}
 }

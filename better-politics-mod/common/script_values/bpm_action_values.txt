@@ -1,8 +1,5 @@
 ﻿bpm_revcell_chance_weak = 2
 bpm_revcell_chance_strong = 5
-bpm_reach_neighbour_cell_bonus = 6
-bpm_reach_calm_neighbour_penalty = 10
-bpm_reach_clout_mult = 200
 
 bpm_number_of_states_with_cells = {
 	value = 0
@@ -151,15 +148,303 @@ bpm_revolt_action_clout = {
 	}
 }
 
-# this = state
-bpm_reach_part_base = {
-	value = 100
+# this = pop
+# scope:reach_state
+bpm_reach_admin_pop_weight = {
+	value = 0
+	if = {
+		limit = { is_pop_type = officers }
+		value = scope:reach_state.modifier:state_bpm_reach_officer_weight_add
+	}
+	else_if = {
+		limit = { is_pop_type = bureaucrats }
+		value = scope:reach_state.modifier:state_bpm_reach_bureaucrat_weight_add
+	}
+	else_if = {
+		limit = { is_pop_type = aristocrats }
+		value = scope:reach_state.modifier:state_bpm_reach_aristocrat_weight_add
+	}
+	min = 0
+}
+
+# this = pop
+bpm_reach_pop_neutral_fraction = {
+	value = 1
+	subtract = pop_loyalist_fraction
+	subtract = pop_radical_fraction
+	min = 0
 }
 
 # this = state
-bpm_reach_part_legitimacy = {
+bpm_reach_state_population = {
+	value = state_population
+	min = 1
+}
+
+# this = state
+bpm_reach_loyal_officer_share = {
+	value = 0
+	every_scope_pop = {
+		limit = { is_pop_type = officers }
+		add = {
+			value = total_size
+			multiply = pop_loyalist_fraction
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_loyal_officer_factor = {
+	value = bpm_reach_loyal_officer_share
+	multiply = 100
+	divide = {
+		value = modifier:state_bpm_reach_decree_full_share_add
+		min = 0.01
+	}
+	max = 1
+}
+
+# this = state
+bpm_reach_administrator_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	every_scope_pop = {
+		limit = {
+			OR = {
+				is_pop_type = bureaucrats
+				is_pop_type = aristocrats
+			}
+		}
+		add = {
+			value = total_size
+			multiply = bpm_reach_admin_pop_weight
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_administrator_factor = {
+	value = bpm_reach_administrator_share
+	multiply = 100
+	divide = {
+		value = modifier:state_bpm_reach_police_full_share_add
+		min = 0.01
+	}
+	max = 1
+}
+
+# this = state
+# scope:action
+bpm_reach_local_clout_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	scope:action = {
+		every_in_list = {
+			variable = bpm_actively_involved
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			}
+		}
+	}
+}
+
+# this = state
+bpm_reach_admin_loyal_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	every_scope_pop = {
+		limit = {
+			OR = {
+				is_pop_type = bureaucrats
+				is_pop_type = aristocrats
+				is_pop_type = officers
+			}
+		}
+		add = {
+			value = total_size
+			multiply = pop_loyalist_fraction
+			multiply = bpm_reach_admin_pop_weight
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_admin_neutral_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	every_scope_pop = {
+		limit = {
+			OR = {
+				is_pop_type = bureaucrats
+				is_pop_type = aristocrats
+				is_pop_type = officers
+			}
+		}
+		add = {
+			value = total_size
+			multiply = bpm_reach_pop_neutral_fraction
+			multiply = bpm_reach_admin_pop_weight
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_admin_radical_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	every_scope_pop = {
+		limit = {
+			OR = {
+				is_pop_type = bureaucrats
+				is_pop_type = aristocrats
+				is_pop_type = officers
+			}
+		}
+		add = {
+			value = total_size
+			multiply = pop_radical_fraction
+			multiply = bpm_reach_admin_pop_weight
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_radical_soldier_share = {
+	value = 0
+	every_scope_pop = {
+		limit = { is_pop_type = soldiers }
+		add = {
+			value = total_size
+			multiply = pop_radical_fraction
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_radical_proletarian_share = {
+	value = 0
+	every_scope_pop = {
+		limit = {
+			OR = {
+				is_pop_type = machinists
+				is_pop_type = clerks
+			}
+		}
+		add = {
+			value = total_size
+			multiply = pop_radical_fraction
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+# scope:action
+bpm_reach_urban_clout_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	scope:action = {
+		every_in_list = {
+			variable = bpm_actively_involved
+			limit = {
+				OR = {
+					is_interest_group_type = ig_trade_unions
+					is_interest_group_type = ig_intelligentsia
+				}
+			}
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			}
+		}
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_rural_clout_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	scope:action = {
+		every_in_list = {
+			variable = bpm_actively_involved
+			limit = {
+				OR = {
+					is_interest_group_type = ig_rural_folk
+					is_interest_group_type = ig_landowners
+				}
+			}
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			}
+		}
+	}
+}
+
+# this = state
+bpm_reach_rural_rate = {
+	value = 1
+	subtract = state_urbanization_rate
+}
+
+# this = state
+bpm_reach_state_religion_share = {
+	value = 0
+	save_temporary_scope_as = reach_state
+	every_scope_pop = {
+		limit = { religion = scope:reach_state.owner.religion }
+		add = total_size
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_radical_academic_share = {
+	value = 0
+	every_scope_pop = {
+		limit = { is_pop_type = academics }
+		add = {
+			value = total_size
+			multiply = pop_radical_fraction
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_loyal_academic_share = {
+	value = 0
+	every_scope_pop = {
+		limit = { is_pop_type = academics }
+		add = {
+			value = total_size
+			multiply = pop_loyalist_fraction
+		}
+	}
+	divide = bpm_reach_state_population
+}
+
+# this = state
+bpm_reach_literacy = {
+	value = literacy_rate
+}
+
+# this = state
+bpm_reach_legitimacy = {
 	value = owner.legitimacy
-	multiply = -1
+}
+
+# this = state
+bpm_reach_devastation = {
+	value = devastation
 }
 
 # this = state
@@ -168,75 +453,289 @@ bpm_reach_part_turmoil = {
 }
 
 # this = state
-# scope:action
-bpm_reach_part_clout = {
+bpm_reach_part_legitimacy = {
 	value = 0
-	scope:action = {
-		every_in_list = {
-			variable = bpm_actively_involved
-			add = {
-				value = ig_clout
-				multiply = bpm_reach_clout_mult
+	add = {
+		desc = "bpm_reach_entry_legitimacy"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = owner.legitimacy
+		multiply = modifier:state_bpm_reach_per_legitimacy_add
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_local_clout = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_local_clout"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_local_clout_share
+		multiply = modifier:state_bpm_reach_local_clout_add
+		max = modifier:state_bpm_reach_local_clout_cap_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_local_clout_mult"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = 1
+		add = modifier:state_bpm_reach_local_clout_mult
+		min = 0
+	}
+}
+
+# this = state
+bpm_reach_part_admin_loyal = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_admin_loyal"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_admin_loyal_share
+		multiply = modifier:state_bpm_reach_admin_loyal_add
+		min = modifier:state_bpm_reach_admin_loyal_cap_add
+	}
+}
+
+# this = state
+bpm_reach_part_admin_neutral = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_admin_neutral"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_admin_neutral_share
+		multiply = modifier:state_bpm_reach_admin_neutral_add
+		min = modifier:state_bpm_reach_admin_neutral_cap_add
+	}
+}
+
+# this = state
+bpm_reach_part_admin_radical = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_admin_radical"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_admin_radical_share
+		multiply = modifier:state_bpm_reach_admin_radical_add
+		max = modifier:state_bpm_reach_admin_radical_cap_add
+	}
+}
+
+# this = state
+bpm_reach_part_police = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_police"
+		format = "BPM_REACH_MODFMT_POLICE_ADD"
+		value = modifier:state_bpm_reach_police_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_administrator_factor"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_administrator_factor
+	}
+}
+
+# this = state
+bpm_reach_part_soldier_radical = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_soldier_radical"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_radical_soldier_share
+		multiply = modifier:state_bpm_reach_soldier_radical_add
+		max = modifier:state_bpm_reach_soldier_radical_cap_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_soldier_radical_mult"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = 1
+		add = modifier:state_bpm_reach_soldier_radical_mult
+		min = 0
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_proletarian_radical = {
+	value = 0
+	if = {
+		limit = {
+			scope:action = { bpm_action_is_socialist_revolt = yes }
+			owner = { has_technology_researched = socialism }
+		}
+		add = {
+			desc = "bpm_reach_entry_proletarian_radical"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_radical_proletarian_share
+			multiply = modifier:state_bpm_reach_proletarian_radical_add
+			max = modifier:state_bpm_reach_proletarian_radical_cap_add
+		}
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_urban = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_urban"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_urban_clout_share
+		multiply = state_urbanization_rate
+		multiply = modifier:state_bpm_reach_urban_add
+		max = modifier:state_bpm_reach_urban_cap_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_urban_mult"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = 1
+		add = modifier:state_bpm_reach_urban_mult
+		min = 0
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_rural = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_rural"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_rural_clout_share
+		multiply = bpm_reach_rural_rate
+		multiply = modifier:state_bpm_reach_rural_add
+		max = modifier:state_bpm_reach_rural_cap_add
+	}
+}
+
+# this = state
+bpm_reach_part_state_religion = {
+	value = 0
+	if = {
+		limit = {
+			owner = {
+				ig:ig_devout ?= { ig_approval >= happy }
 			}
 		}
-	}
-}
-
-# this = state
-# scope:action
-bpm_reach_part_neighbour_cells = {
-	value = 0
-	every_neighbouring_state = {
-		limit = {
-			owner = prev.owner
-			bpm_action_cell_level > 0
-		}
 		add = {
-			value = bpm_action_cell_level
-			multiply = bpm_reach_neighbour_cell_bonus
+			desc = "bpm_reach_entry_state_religion"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_state_religion_share
+			multiply = modifier:state_bpm_reach_state_religion_add
 		}
 	}
 }
 
 # this = state
-# scope:action
-bpm_reach_part_calm_neighbours = {
+bpm_reach_part_academic_radical = {
 	value = 0
-	every_neighbouring_state = {
-		limit = {
-			owner = prev.owner
-			bpm_action_cell_level = 0
-		}
+	add = {
+		desc = "bpm_reach_entry_academic_radical"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_radical_academic_share
+		multiply = literacy_rate
+		multiply = modifier:state_bpm_reach_academic_radical_add
+		max = modifier:state_bpm_reach_academic_radical_cap_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_academic_mult"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = 1
+		add = modifier:state_bpm_reach_academic_mult
+		min = 0
+	}
+}
+
+# this = state
+bpm_reach_part_academic_loyal = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_academic_loyal"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_loyal_academic_share
+		multiply = literacy_rate
+		multiply = modifier:state_bpm_reach_academic_loyal_add
+		min = modifier:state_bpm_reach_academic_loyal_cap_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_academic_mult"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = 1
+		add = modifier:state_bpm_reach_academic_mult
+		min = 0
+	}
+}
+
+# this = state
+bpm_reach_part_famine = {
+	value = 0
+	if = {
+		limit = { has_famine = yes }
 		add = {
-			value = bpm_reach_calm_neighbour_penalty
-			multiply = -1
+			desc = "bpm_reach_entry_famine"
+			format = "BPM_REACH_MODFMT_FAMINE_ADD"
+			value = modifier:state_bpm_reach_famine_add
 		}
 	}
 }
 
 # this = state
-bpm_reach_part_capital = {
+bpm_reach_part_incorporated = {
+	value = 0
+	if = {
+		limit = { is_incorporated = yes }
+		add = {
+			desc = "bpm_reach_entry_incorporated"
+			format = "BPM_REACH_MODFMT_INCORPORATED_ADD"
+			value = modifier:state_bpm_reach_incorporated_add
+		}
+	}
+}
+
+# this = state
+bpm_reach_part_centralization = {
 	value = 0
 	if = {
 		limit = { is_capital = yes }
-		value = -10
+		add = {
+			desc = "bpm_reach_entry_capital"
+			format = "BPM_REACH_MODFMT_CAPITAL_ADD"
+			value = modifier:state_bpm_reach_capital_add
+		}
+	}
+	else = {
+		add = {
+			desc = "bpm_reach_entry_non_capital"
+			format = "BPM_REACH_MODFMT_NON_CAPITAL_ADD"
+			value = modifier:state_bpm_reach_non_capital_add
+		}
 	}
 }
 
 # this = state
-bpm_reach_part_unincorporated = {
+bpm_reach_part_decrees = {
 	value = 0
-	if = {
-		limit = { is_incorporated = no }
-		value = 20
+	add = {
+		desc = "bpm_reach_entry_decrees"
+		format = "BPM_REACH_MODFMT_DECREE_ADD"
+		value = modifier:state_bpm_reach_decree_add
+	}
+	multiply = {
+		desc = "bpm_reach_entry_loyal_officer_factor"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_loyal_officer_factor
 	}
 }
 
 # this = state
-# scope:action
-bpm_reach_part_cells = {
-	value = bpm_action_cell_level
-	multiply = 5
+bpm_reach_part_devastation = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_devastation"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = devastation
+		multiply = modifier:state_bpm_reach_devastation_add
+		max = modifier:state_bpm_reach_devastation_cap_add
+	}
 }
 
 # this = state
@@ -244,40 +743,99 @@ bpm_reach_part_cells = {
 bpm_state_reach = {
 	value = 0
 	add = {
-		value = bpm_reach_part_base
-		desc = "bpm_reach_desc_base"
+		value = bpm_reach_part_turmoil
+		desc = "bpm_reach_desc_turmoil"
+		format = "BPM_REACH_FMT_TURMOIL"
 	}
 	add = {
 		value = bpm_reach_part_legitimacy
 		desc = "bpm_reach_desc_legitimacy"
+		format = "BPM_REACH_FMT_LEGITIMACY"
 	}
 	add = {
-		value = bpm_reach_part_turmoil
-		desc = "bpm_reach_desc_turmoil"
+		value = bpm_reach_part_local_clout
+		desc = "bpm_reach_desc_local_clout"
+		format = "BPM_REACH_FMT_LOCAL_CLOUT"
 	}
 	add = {
-		value = bpm_reach_part_clout
-		desc = "bpm_reach_desc_clout"
+		value = bpm_reach_part_admin_loyal
+		desc = "bpm_reach_desc_admin_loyal"
+		format = "BPM_REACH_FMT_ADMIN_LOYAL"
 	}
 	add = {
-		value = bpm_reach_part_neighbour_cells
-		desc = "bpm_reach_desc_neighbour_cells"
+		value = bpm_reach_part_admin_neutral
+		desc = "bpm_reach_desc_admin_neutral"
+		format = "BPM_REACH_FMT_ADMIN_NEUTRAL"
 	}
 	add = {
-		value = bpm_reach_part_calm_neighbours
-		desc = "bpm_reach_desc_calm_neighbours"
+		value = bpm_reach_part_admin_radical
+		desc = "bpm_reach_desc_admin_radical"
+		format = "BPM_REACH_FMT_ADMIN_RADICAL"
 	}
 	add = {
-		value = bpm_reach_part_capital
-		desc = "bpm_reach_desc_capital"
+		value = bpm_reach_part_police
+		desc = "bpm_reach_desc_police"
+		format = "BPM_REACH_FMT_POLICE"
 	}
 	add = {
-		value = bpm_reach_part_unincorporated
-		desc = "bpm_reach_desc_unincorporated"
+		value = bpm_reach_part_soldier_radical
+		desc = "bpm_reach_desc_soldier_radical"
+		format = "BPM_REACH_FMT_SOLDIER_RADICAL"
 	}
 	add = {
-		value = bpm_reach_part_cells
-		desc = "bpm_reach_desc_cells"
+		value = bpm_reach_part_proletarian_radical
+		desc = "bpm_reach_desc_proletarian_radical"
+		format = "BPM_REACH_FMT_PROLETARIAN_RADICAL"
+	}
+	add = {
+		value = bpm_reach_part_urban
+		desc = "bpm_reach_desc_urban"
+		format = "BPM_REACH_FMT_URBAN"
+	}
+	add = {
+		value = bpm_reach_part_rural
+		desc = "bpm_reach_desc_rural"
+		format = "BPM_REACH_FMT_RURAL"
+	}
+	add = {
+		value = bpm_reach_part_state_religion
+		desc = "bpm_reach_desc_state_religion"
+		format = "BPM_REACH_FMT_STATE_RELIGION"
+	}
+	add = {
+		value = bpm_reach_part_academic_radical
+		desc = "bpm_reach_desc_academic_radical"
+		format = "BPM_REACH_FMT_ACADEMIC_RADICAL"
+	}
+	add = {
+		value = bpm_reach_part_academic_loyal
+		desc = "bpm_reach_desc_academic_loyal"
+		format = "BPM_REACH_FMT_ACADEMIC_LOYAL"
+	}
+	add = {
+		value = bpm_reach_part_famine
+		desc = "bpm_reach_desc_famine"
+		format = "BPM_REACH_FMT_FAMINE"
+	}
+	add = {
+		value = bpm_reach_part_incorporated
+		desc = "bpm_reach_desc_incorporated"
+		format = "BPM_REACH_FMT_INCORPORATED"
+	}
+	add = {
+		value = bpm_reach_part_centralization
+		desc = "bpm_reach_desc_centralization"
+		format = "BPM_REACH_FMT_CENTRALIZATION"
+	}
+	add = {
+		value = bpm_reach_part_decrees
+		desc = "bpm_reach_desc_decrees"
+		format = "BPM_REACH_FMT_DECREES"
+	}
+	add = {
+		value = bpm_reach_part_devastation
+		desc = "bpm_reach_desc_devastation"
+		format = "BPM_REACH_FMT_DEVASTATION"
 	}
 	min = 0
 	max = 100

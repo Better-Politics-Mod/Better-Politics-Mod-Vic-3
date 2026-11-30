@@ -24,11 +24,107 @@ bpm_has_revolt_action = {
 	}
 }
 
+# this = country
+bpm_has_rival_government_revolt = {
+	any_in_list = {
+		variable = bpm_active_actions
+		var:bpm_action_type ?= flag:bpm_action_revolt
+		has_variable = bpm_rival_government
+	}
+}
+
+# this = ig
+bpm_ig_in_rival_government_revolt = {
+	save_temporary_scope_as = rival_government_ig
+	owner = {
+		any_in_list = {
+			variable = bpm_active_actions
+			var:bpm_action_type ?= flag:bpm_action_revolt
+			has_variable = bpm_rival_government
+			is_target_in_variable_list = {
+				name = bpm_actively_involved
+				target = scope:rival_government_ig
+			}
+		}
+	}
+}
+
+# this = country
+bpm_is_rival_government = {
+	is_subject_type = subject_type_bpm_rival_government
+}
+
+# this = country
+bpm_save_revolt_country = {
+	trigger_if = {
+		limit = { bpm_is_rival_government = yes }
+		overlord = {
+			save_temporary_scope_as = $NAME$
+		}
+	}
+	trigger_else = {
+		save_temporary_scope_as = $NAME$
+	}
+}
+
+# this = country
+bpm_revolt_country_has_revolt_action = {
+	trigger_if = {
+		limit = { bpm_is_rival_government = yes }
+		overlord = {
+			bpm_has_revolt_action = yes
+		}
+	}
+	trigger_else = {
+		bpm_has_revolt_action = yes
+	}
+}
+
+# this = state
+bpm_state_in_revolt_country = {
+	OR = {
+		owner = $COUNTRY$
+		owner = {
+			bpm_is_rival_government = yes
+			is_direct_subject_of = $COUNTRY$
+		}
+	}
+}
+
+# this = state
+bpm_states_share_revolt_country = {
+	owner = {
+		bpm_save_revolt_country = { NAME = revolt_country_a }
+	}
+	$STATE$.owner = {
+		bpm_save_revolt_country = { NAME = revolt_country_b }
+	}
+	scope:revolt_country_a = scope:revolt_country_b
+}
+
+# this = state
+bpm_state_is_revolution_candidate = {
+	is_incorporated = yes
+	OR = {
+		bpm_state_revolt_gdp_share >= bpm_revolution_candidate_gdp_share
+		bpm_state_revolt_population_share >= bpm_revolution_candidate_population_share
+	}
+}
+
+# this = country
+bpm_is_rival_government_of = {
+	bpm_is_rival_government = yes
+	is_direct_subject_of = $COUNTRY$
+}
+
 bpm_revolt_map_cell_level = {
 	state_region = {
 		save_temporary_scope_as = sr
 	}
 	owner = {
+		bpm_save_revolt_country = { NAME = revolt_country }
+	}
+	scope:revolt_country = {
 		any_in_list = {
 			variable = bpm_active_actions
 			is_key_in_variable_map = {
@@ -46,6 +142,9 @@ bpm_revolt_selected_cell_level = {
 		save_temporary_scope_as = sr
 	}
 	owner = {
+		bpm_save_revolt_country = { NAME = revolt_country }
+	}
+	scope:revolt_country = {
 		has_variable = bpm_revolt_selected_action
 		var:bpm_revolt_selected_action = {
 			is_key_in_variable_map = {
@@ -58,7 +157,10 @@ bpm_revolt_selected_cell_level = {
 }
 
 bpm_revcell_can_be_spread_to = {
-	any_scope_state = { turmoil > 0.25 }
+	any_scope_state = {
+		bpm_state_in_revolt_country = { COUNTRY = scope:country }
+		turmoil > 0.25
+	}
 	NOT = {
 		bpm_has_revcell_level = { lvl = 4 }
 	}
@@ -125,7 +227,10 @@ bpm_state_in_revolt_reach = {
 
 # this = state
 bpm_save_selected_action_scope = {
-	owner.var:bpm_revolt_selected_action ?= {
+	owner = {
+		bpm_save_revolt_country = { NAME = revolt_country }
+	}
+	scope:revolt_country.var:bpm_revolt_selected_action ?= {
 		save_temporary_scope_as = action
 	}
 	exists = scope:action

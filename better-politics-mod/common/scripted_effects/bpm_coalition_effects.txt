@@ -240,6 +240,24 @@ bpm_ig_keep_or_upgrade_action = {
 				}
 				clear_saved_scope = current_action
 
+				if = {
+					limit = {
+						scope:action = { has_variable = bpm_rival_government }
+						scope:chosen_action = {
+							NOT = { has_variable = bpm_rival_government }
+						}
+					}
+					scope:chosen_action = {
+						set_variable = {
+							name = bpm_rival_government
+							value = scope:action.var:bpm_rival_government
+						}
+					}
+					scope:action = {
+						remove_variable = bpm_rival_government
+					}
+				}
+
 				bpm_destroy_action = yes
 				clear_saved_scope = action
 
@@ -398,6 +416,8 @@ bpm_actions_weekly = {
 		clear_saved_scope = action
 	}
 
+	bpm_update_rival_government_anger = yes
+
 	clear_saved_scope = country
 }
 # scope:country
@@ -445,6 +465,7 @@ bpm_destroy_action = {
 		limit = {
 			scope:action.var:bpm_action_type ?= flag:bpm_action_revolt
 		}
+		bpm_rival_government_falls = yes
 		bpm_clear_revolt_stuff = yes
 	}
 	scope:country = {
@@ -719,6 +740,32 @@ bpm_take_over_ruling_ig = {
 	bpm_take_over_rig_enactment_ended = yes
 }
 
+# this = ig
+bpm_ig_leave_ruling_coalition = {
+	if = {
+		limit = {
+			NOT = { owner.var:bpm_ruling_ig ?= this }
+			owner = {
+				is_target_in_variable_list = {
+					name = bpm_ruling_coalition
+					target = prev
+				}
+			}
+		}
+		owner = {
+			remove_list_variable = {
+				name = bpm_ruling_coalition
+				target = prev
+			}
+			bpm_update_government_and_opposition = yes
+		}
+		if = {
+			limit = { owner = { is_player = yes } }
+			post_notification = bpm_ig_left_coalition
+		}
+	}
+}
+
 # this = country
 bpm_angry_coalition_members_countdown = {
 	every_interest_group = {
@@ -740,17 +787,7 @@ bpm_angry_coalition_members_countdown = {
 			if = {
 				limit = { var:bpm_months_angry_in_coalition >= bpm_angry_coalition_member_months }
 				remove_variable = bpm_months_angry_in_coalition
-				owner = {
-					remove_list_variable = {
-						name = bpm_ruling_coalition
-						target = prev
-					}
-					bpm_update_government_and_opposition = yes
-				}
-				if = {
-					limit = { owner = { is_player = yes } }
-					post_notification = bpm_ig_left_coalition
-				}
+				bpm_ig_leave_ruling_coalition = yes
 			}
 		}
 		else_if = {

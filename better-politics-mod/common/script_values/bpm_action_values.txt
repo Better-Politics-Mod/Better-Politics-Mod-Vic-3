@@ -3,6 +3,8 @@ bpm_revcell_chance_strong = 5
 bpm_reach_neighbour_cell_bonus = 6
 bpm_reach_calm_neighbour_penalty = 10
 bpm_reach_clout_mult = 200
+bpm_revolution_candidate_gdp_share = 0.05
+bpm_revolution_candidate_population_share = 0.03
 
 bpm_number_of_states_with_cells = {
 	value = 0
@@ -84,6 +86,17 @@ bpm_revolt_map_cells_in_state = {
 		save_temporary_scope_as = sr
 	}
 	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = revolt_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = revolt_country
+		}
+	}
+	scope:revolt_country ?= {
 		every_in_list = {
 			variable = bpm_active_actions
 			limit = {
@@ -188,7 +201,7 @@ bpm_reach_part_neighbour_cells = {
 	value = 0
 	every_neighbouring_state = {
 		limit = {
-			owner = prev.owner
+			bpm_states_share_revolt_country = { STATE = prev }
 			bpm_action_cell_level > 0
 		}
 		add = {
@@ -204,7 +217,7 @@ bpm_reach_part_calm_neighbours = {
 	value = 0
 	every_neighbouring_state = {
 		limit = {
-			owner = prev.owner
+			bpm_states_share_revolt_country = { STATE = prev }
 			bpm_action_cell_level = 0
 		}
 		add = {
@@ -413,5 +426,69 @@ bpm_reach_count_5 = {
 	every_in_list = {
 		variable = bpm_reach_states_5
 		add = 1
+	}
+}
+
+# this = country
+bpm_revolt_country_gdp = {
+	value = gdp
+	every_direct_subject = {
+		limit = { bpm_is_rival_government = yes }
+		add = gdp
+	}
+}
+
+# this = country
+bpm_revolt_country_population = {
+	value = total_population
+	every_direct_subject = {
+		limit = { bpm_is_rival_government = yes }
+		add = total_population
+	}
+}
+
+# this = state
+bpm_state_revolt_gdp_share = {
+	value = 0
+	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = candidate_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = candidate_country
+		}
+	}
+	if = {
+		limit = {
+			scope:candidate_country.bpm_revolt_country_gdp > 0
+		}
+		value = gdp
+		divide = scope:candidate_country.bpm_revolt_country_gdp
+	}
+}
+
+# this = state
+bpm_state_revolt_population_share = {
+	value = 0
+	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = candidate_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = candidate_country
+		}
+	}
+	if = {
+		limit = {
+			scope:candidate_country.bpm_revolt_country_population > 0
+		}
+		value = state_population
+		divide = scope:candidate_country.bpm_revolt_country_population
 	}
 }

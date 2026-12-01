@@ -176,8 +176,59 @@ bpm_reach_part_legitimacy = {
 }
 
 # this = state
+# scope:action
+bpm_state_held_by_action_rival = {
+	value = 0
+	if = {
+		limit = {
+			has_variable = bpm_swapped
+			exists = scope:action.var:bpm_rival_government
+			owner = scope:action.var:bpm_rival_government
+		}
+		value = 1
+	}
+}
+
+# this = state
+# scope:action
 bpm_reach_part_turmoil = {
 	value = modifier:state_bpm_reach
+	if = {
+		limit = { bpm_state_held_by_action_rival = 1 }
+		multiply = -1
+	}
+}
+
+# this = state
+bpm_reach_loyalist_strength = {
+	value = 0
+	if = {
+		limit = { loyalists >= 0.75 }
+		value = 25
+	}
+	else_if = {
+		limit = { loyalists >= 0.5 }
+		value = 15
+	}
+	else_if = {
+		limit = { loyalists >= 0.25 }
+		value = 5
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_loyalists = {
+	value = 0
+	if = {
+		limit = { bpm_state_held_by_action_rival = 1 }
+		value = bpm_reach_loyalist_strength
+	}
+	else_if = {
+		limit = { has_variable = bpm_swapped }
+		value = bpm_reach_loyalist_strength
+		multiply = -1
+	}
 }
 
 # this = state
@@ -267,6 +318,10 @@ bpm_state_reach = {
 	add = {
 		value = bpm_reach_part_turmoil
 		desc = "bpm_reach_desc_turmoil"
+	}
+	add = {
+		value = bpm_reach_part_loyalists
+		desc = "bpm_reach_desc_loyalists"
 	}
 	add = {
 		value = bpm_reach_part_clout

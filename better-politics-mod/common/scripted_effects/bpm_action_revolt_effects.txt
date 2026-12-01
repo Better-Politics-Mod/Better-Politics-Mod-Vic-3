@@ -281,6 +281,7 @@ bpm_increase_cell_level = {
 	if = {
 		limit = {
 			NOT = { bpm_has_revcell_level = { lvl = 4 } }
+			bpm_revcell_can_reach_level_4 = yes
 		}
 		bpm_increase_revcell = yes
 	}
@@ -373,6 +374,32 @@ bpm_revolt_triumphant_check = {
 			remove_variable = bpm_rival_government
 		}
 	}
+	if = {
+		limit = {
+			exists = scope:action.var:bpm_rival_government
+		}
+		scope:action.var:bpm_rival_government = {
+			every_scope_state = {
+				limit = {
+					is_capital = no
+					has_variable = bpm_swapped
+					bpm_action_cell_level <= 1
+				}
+				scope:country = {
+					add_to_variable_list = {
+						name = bpm_revolt_returning_states
+						target = prev
+					}
+				}
+			}
+		}
+		every_in_list = {
+			variable = bpm_revolt_returning_states
+			set_state_owner = scope:country
+			bpm_state_unswap = yes
+		}
+		clear_variable_list = bpm_revolt_returning_states
+	}
 	every_scope_state = {
 		limit = {
 			is_capital = no
@@ -396,7 +423,7 @@ bpm_revolt_triumphant_check = {
 			scope:action.var:bpm_rival_government = {
 				save_temporary_scope_as = rival_government
 			}
-			set_state_owner = scope:rival_government
+			bpm_state_flip_to_rival = yes
 		}
 		else_if = {
 			limit = { bpm_state_is_revolution_candidate = yes }
@@ -408,6 +435,119 @@ bpm_revolt_triumphant_check = {
 		}
 	}
 	clear_variable_list = bpm_revolt_triumphant_states
+}
+
+# this = state
+bpm_state_swap_radicals_loyalists_in_strata = {
+	set_local_variable = {
+		name = bpm_swap_size
+		value = {
+			value = 0
+			every_scope_pop = {
+				limit = { strata = $STRATA$ }
+				add = total_size
+			}
+		}
+	}
+	if = {
+		limit = { local_var:bpm_swap_size > 0 }
+		set_local_variable = {
+			name = bpm_swap_radicals
+			value = {
+				value = 0
+				every_scope_pop = {
+					limit = { strata = $STRATA$ }
+					add = {
+						value = pop_radical_fraction
+						multiply = total_size
+					}
+				}
+				divide = local_var:bpm_swap_size
+			}
+		}
+		set_local_variable = {
+			name = bpm_swap_loyalists
+			value = {
+				value = 0
+				every_scope_pop = {
+					limit = { strata = $STRATA$ }
+					add = {
+						value = pop_loyalist_fraction
+						multiply = total_size
+					}
+				}
+				divide = local_var:bpm_swap_size
+			}
+		}
+		if = {
+			limit = { local_var:bpm_swap_loyalists > local_var:bpm_swap_radicals }
+			add_radicals_in_state = {
+				strata = $STRATA$
+				value = {
+					value = local_var:bpm_swap_loyalists
+					subtract = local_var:bpm_swap_radicals
+				}
+			}
+		}
+		else_if = {
+			limit = { local_var:bpm_swap_radicals > local_var:bpm_swap_loyalists }
+			add_loyalists_in_state = {
+				strata = $STRATA$
+				value = {
+					value = local_var:bpm_swap_radicals
+					subtract = local_var:bpm_swap_loyalists
+				}
+			}
+		}
+		remove_local_variable = bpm_swap_radicals
+		remove_local_variable = bpm_swap_loyalists
+	}
+	remove_local_variable = bpm_swap_size
+}
+
+# this = state
+bpm_state_swap_radicals_loyalists = {
+	bpm_state_swap_radicals_loyalists_in_strata = { STRATA = lower }
+	bpm_state_swap_radicals_loyalists_in_strata = { STRATA = middle }
+	bpm_state_swap_radicals_loyalists_in_strata = { STRATA = upper }
+}
+
+# this = state
+bpm_state_mark_swapped = {
+	set_variable = bpm_swapped
+	set_variable = {
+		name = bpm_swapped_rival
+		value = $RIVAL$
+	}
+}
+
+# this = state
+# scope:rival_government
+bpm_state_flip_to_rival = {
+	set_state_owner = scope:rival_government
+	bpm_state_mark_swapped = { RIVAL = scope:rival_government }
+	bpm_state_swap_radicals_loyalists = yes
+}
+
+# this = state
+bpm_state_unswap = {
+	bpm_state_swap_radicals_loyalists = yes
+	remove_variable = bpm_swapped
+	remove_variable = bpm_swapped_rival
+}
+
+# this = country
+bpm_unswap_returned_states = {
+	every_scope_state = {
+		limit = {
+			has_variable = bpm_swapped
+			OR = {
+				NOT = { exists = var:bpm_swapped_rival }
+				NOT = { owner = var:bpm_swapped_rival }
+			}
+		}
+		bpm_state_unswap = yes
+	}
 }
 
 # this = country
@@ -428,6 +568,10 @@ bpm_create_rival_government = {
 		}
 		remove_variable = bpm_coniq
 		save_scope_as = new_country
+	}
+	scope:rival_government_seed_state = {
+		bpm_state_mark_swapped = { RIVAL = scope:new_country }
+		bpm_state_swap_radicals_loyalists = yes
 	}
 	scope:action = {
 		set_variable = {

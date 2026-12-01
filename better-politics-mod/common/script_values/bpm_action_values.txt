@@ -1,5 +1,7 @@
 ﻿bpm_revcell_chance_weak = 2
 bpm_revcell_chance_strong = 5
+bpm_revolution_candidate_gdp_share = 0.05
+bpm_revolution_candidate_population_share = 0.03
 
 bpm_number_of_states_with_cells = {
 	value = 0
@@ -81,6 +83,17 @@ bpm_revolt_map_cells_in_state = {
 		save_temporary_scope_as = sr
 	}
 	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = revolt_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = revolt_country
+		}
+	}
+	scope:revolt_country ?= {
 		every_in_list = {
 			variable = bpm_active_actions
 			limit = {
@@ -168,6 +181,24 @@ bpm_reach_admin_pop_weight = {
 }
 
 # this = pop
+bpm_reach_pop_loyalist_fraction = {
+	value = pop_loyalist_fraction
+	if = {
+		limit = { state = { has_variable = bpm_swapped } }
+		value = pop_radical_fraction
+	}
+}
+
+# this = pop
+bpm_reach_pop_radical_fraction = {
+	value = pop_radical_fraction
+	if = {
+		limit = { state = { has_variable = bpm_swapped } }
+		value = pop_loyalist_fraction
+	}
+}
+
+# this = pop
 bpm_reach_pop_neutral_fraction = {
 	value = 1
 	subtract = pop_loyalist_fraction
@@ -188,7 +219,7 @@ bpm_reach_loyal_officer_share = {
 		limit = { is_pop_type = officers }
 		add = {
 			value = total_size
-			multiply = pop_loyalist_fraction
+			multiply = bpm_reach_pop_loyalist_fraction
 		}
 	}
 	divide = bpm_reach_state_population
@@ -243,9 +274,15 @@ bpm_reach_local_clout_share = {
 	scope:action = {
 		every_in_list = {
 			variable = bpm_actively_involved
-			save_temporary_scope_as = reach_ig
-			scope:reach_state = {
-				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			save_temporary_scope_as = reach_ig_type
+			scope:reach_state.owner = {
+				every_interest_group = {
+					limit = { is_same_interest_group_type = scope:reach_ig_type }
+					save_temporary_scope_as = reach_ig
+					scope:reach_state = {
+						add = "ig_state_pol_strength_share(scope:reach_ig)"
+					}
+				}
 			}
 		}
 	}
@@ -265,7 +302,7 @@ bpm_reach_admin_loyal_share = {
 		}
 		add = {
 			value = total_size
-			multiply = pop_loyalist_fraction
+			multiply = bpm_reach_pop_loyalist_fraction
 			multiply = bpm_reach_admin_pop_weight
 		}
 	}
@@ -307,7 +344,7 @@ bpm_reach_admin_radical_share = {
 		}
 		add = {
 			value = total_size
-			multiply = pop_radical_fraction
+			multiply = bpm_reach_pop_radical_fraction
 			multiply = bpm_reach_admin_pop_weight
 		}
 	}
@@ -321,7 +358,7 @@ bpm_reach_radical_soldier_share = {
 		limit = { is_pop_type = soldiers }
 		add = {
 			value = total_size
-			multiply = pop_radical_fraction
+			multiply = bpm_reach_pop_radical_fraction
 		}
 	}
 	divide = bpm_reach_state_population
@@ -339,7 +376,7 @@ bpm_reach_radical_proletarian_share = {
 		}
 		add = {
 			value = total_size
-			multiply = pop_radical_fraction
+			multiply = bpm_reach_pop_radical_fraction
 		}
 	}
 	divide = bpm_reach_state_population
@@ -359,9 +396,15 @@ bpm_reach_urban_clout_share = {
 					is_interest_group_type = ig_intelligentsia
 				}
 			}
-			save_temporary_scope_as = reach_ig
-			scope:reach_state = {
-				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			save_temporary_scope_as = reach_ig_type
+			scope:reach_state.owner = {
+				every_interest_group = {
+					limit = { is_same_interest_group_type = scope:reach_ig_type }
+					save_temporary_scope_as = reach_ig
+					scope:reach_state = {
+						add = "ig_state_pol_strength_share(scope:reach_ig)"
+					}
+				}
 			}
 		}
 	}
@@ -381,9 +424,15 @@ bpm_reach_rural_clout_share = {
 					is_interest_group_type = ig_landowners
 				}
 			}
-			save_temporary_scope_as = reach_ig
-			scope:reach_state = {
-				add = "ig_state_pol_strength_share(scope:reach_ig)"
+			save_temporary_scope_as = reach_ig_type
+			scope:reach_state.owner = {
+				every_interest_group = {
+					limit = { is_same_interest_group_type = scope:reach_ig_type }
+					save_temporary_scope_as = reach_ig
+					scope:reach_state = {
+						add = "ig_state_pol_strength_share(scope:reach_ig)"
+					}
+				}
 			}
 		}
 	}
@@ -413,7 +462,7 @@ bpm_reach_radical_academic_share = {
 		limit = { is_pop_type = academics }
 		add = {
 			value = total_size
-			multiply = pop_radical_fraction
+			multiply = bpm_reach_pop_radical_fraction
 		}
 	}
 	divide = bpm_reach_state_population
@@ -426,7 +475,7 @@ bpm_reach_loyal_academic_share = {
 		limit = { is_pop_type = academics }
 		add = {
 			value = total_size
-			multiply = pop_loyalist_fraction
+			multiply = bpm_reach_pop_loyalist_fraction
 		}
 	}
 	divide = bpm_reach_state_population
@@ -448,8 +497,59 @@ bpm_reach_devastation = {
 }
 
 # this = state
+# scope:action
+bpm_state_held_by_action_rival = {
+	value = 0
+	if = {
+		limit = {
+			has_variable = bpm_swapped
+			exists = scope:action.var:bpm_rival_government
+			owner = scope:action.var:bpm_rival_government
+		}
+		value = 1
+	}
+}
+
+# this = state
+# scope:action
 bpm_reach_part_turmoil = {
 	value = modifier:state_bpm_reach
+	if = {
+		limit = { bpm_state_held_by_action_rival = 1 }
+		multiply = -1
+	}
+}
+
+# this = state
+bpm_reach_loyalist_strength = {
+	value = 0
+	if = {
+		limit = { loyalists >= 0.75 }
+		value = 25
+	}
+	else_if = {
+		limit = { loyalists >= 0.5 }
+		value = 15
+	}
+	else_if = {
+		limit = { loyalists >= 0.25 }
+		value = 5
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_loyalists = {
+	value = 0
+	if = {
+		limit = { bpm_state_held_by_action_rival = 1 }
+		value = bpm_reach_loyalist_strength
+	}
+	else_if = {
+		limit = { has_variable = bpm_swapped }
+		value = bpm_reach_loyalist_strength
+		multiply = -1
+	}
 }
 
 # this = state
@@ -460,6 +560,14 @@ bpm_reach_part_legitimacy = {
 		format = "BPM_REACH_DESC_ENTRY_FORMAT"
 		value = owner.legitimacy
 		multiply = modifier:state_bpm_reach_per_legitimacy_add
+	}
+	if = {
+		limit = { bpm_state_held_by_action_rival = 1 }
+		multiply = {
+			desc = "bpm_reach_entry_rival_held"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = -1
+		}
 	}
 }
 
@@ -748,6 +856,11 @@ bpm_state_reach = {
 		format = "BPM_REACH_FMT_TURMOIL"
 	}
 	add = {
+		value = bpm_reach_part_loyalists
+		desc = "bpm_reach_desc_loyalists"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+	}
+	add = {
 		value = bpm_reach_part_legitimacy
 		desc = "bpm_reach_desc_legitimacy"
 		format = "BPM_REACH_FMT_LEGITIMACY"
@@ -971,5 +1084,69 @@ bpm_reach_count_5 = {
 	every_in_list = {
 		variable = bpm_reach_states_5
 		add = 1
+	}
+}
+
+# this = country
+bpm_revolt_country_gdp = {
+	value = gdp
+	every_direct_subject = {
+		limit = { bpm_is_rival_government = yes }
+		add = gdp
+	}
+}
+
+# this = country
+bpm_revolt_country_population = {
+	value = total_population
+	every_direct_subject = {
+		limit = { bpm_is_rival_government = yes }
+		add = total_population
+	}
+}
+
+# this = state
+bpm_state_revolt_gdp_share = {
+	value = 0
+	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = candidate_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = candidate_country
+		}
+	}
+	if = {
+		limit = {
+			scope:candidate_country.bpm_revolt_country_gdp > 0
+		}
+		value = gdp
+		divide = scope:candidate_country.bpm_revolt_country_gdp
+	}
+}
+
+# this = state
+bpm_state_revolt_population_share = {
+	value = 0
+	owner ?= {
+		if = {
+			limit = { bpm_is_rival_government = yes }
+			overlord = {
+				save_temporary_scope_as = candidate_country
+			}
+		}
+		else = {
+			save_temporary_scope_as = candidate_country
+		}
+	}
+	if = {
+		limit = {
+			scope:candidate_country.bpm_revolt_country_population > 0
+		}
+		value = state_population
+		divide = scope:candidate_country.bpm_revolt_country_population
 	}
 }

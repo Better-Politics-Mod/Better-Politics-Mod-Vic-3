@@ -1,7 +1,15 @@
-﻿bpm_revcell_chance_weak = 2
-bpm_revcell_chance_strong = 5
+﻿bpm_revcell_chance_weak = 4
+bpm_revcell_chance_strong = 10
+bpm_revcell_chance_counter = 1
+bpm_reach_adjacent_full_pop_share = 0.03
 bpm_revolution_candidate_gdp_share = 0.05
 bpm_revolution_candidate_population_share = 0.03
+bpm_revolt_weak_clout = 15
+bpm_revolt_weak_max_months = 24
+bpm_reach_own_cell_lvl1 = -15
+bpm_reach_own_cell_lvl2 = -25
+bpm_reach_own_cell_lvl3 = -35
+bpm_reach_own_cell_lvl4 = -50
 
 bpm_number_of_states_with_cells = {
 	value = 0
@@ -284,6 +292,25 @@ bpm_reach_local_clout_share = {
 					}
 				}
 			}
+		}
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_adjacent_cell_levels = {
+	value = 0
+	save_temporary_scope_as = adjacent_reach_state
+	every_neighbouring_state = {
+		limit = {
+			bpm_states_share_revolt_country = { STATE = scope:adjacent_reach_state }
+			bpm_action_cell_level > 0
+		}
+		add = {
+			value = bpm_state_revolt_population_share
+			divide = bpm_reach_adjacent_full_pop_share
+			max = 1
+			multiply = bpm_action_cell_level
 		}
 	}
 }
@@ -580,7 +607,6 @@ bpm_reach_part_local_clout = {
 		format = "BPM_REACH_DESC_ENTRY_FORMAT"
 		value = bpm_reach_local_clout_share
 		multiply = modifier:state_bpm_reach_local_clout_add
-		max = modifier:state_bpm_reach_local_clout_cap_add
 	}
 	multiply = {
 		desc = "bpm_reach_entry_local_clout_mult"
@@ -588,6 +614,56 @@ bpm_reach_part_local_clout = {
 		value = 1
 		add = modifier:state_bpm_reach_local_clout_mult
 		min = 0
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_adjacent_cells = {
+	value = 0
+	add = {
+		desc = "bpm_reach_entry_adjacent_cells"
+		format = "BPM_REACH_DESC_ENTRY_FORMAT"
+		value = bpm_reach_adjacent_cell_levels
+		multiply = modifier:state_bpm_reach_adjacent_cells_add
+	}
+}
+
+# this = state
+# scope:action
+bpm_reach_part_own_cell = {
+	value = 0
+	if = {
+		limit = { bpm_action_cell_level = 1 }
+		add = {
+			desc = "bpm_reach_entry_own_cell"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_own_cell_lvl1
+		}
+	}
+	else_if = {
+		limit = { bpm_action_cell_level = 2 }
+		add = {
+			desc = "bpm_reach_entry_own_cell"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_own_cell_lvl2
+		}
+	}
+	else_if = {
+		limit = { bpm_action_cell_level = 3 }
+		add = {
+			desc = "bpm_reach_entry_own_cell"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_own_cell_lvl3
+		}
+	}
+	else_if = {
+		limit = { bpm_action_cell_level >= 4 }
+		add = {
+			desc = "bpm_reach_entry_own_cell"
+			format = "BPM_REACH_DESC_ENTRY_FORMAT"
+			value = bpm_reach_own_cell_lvl4
+		}
 	}
 }
 
@@ -871,6 +947,16 @@ bpm_state_reach = {
 		format = "BPM_REACH_FMT_LOCAL_CLOUT"
 	}
 	add = {
+		value = bpm_reach_part_adjacent_cells
+		desc = "bpm_reach_desc_adjacent_cells"
+		format = "BPM_REACH_FMT_ADJACENT_CELLS"
+	}
+	add = {
+		value = bpm_reach_part_own_cell
+		desc = "bpm_reach_desc_own_cell"
+		format = "BPM_REACH_FMT_OWN_CELL"
+	}
+	add = {
 		value = bpm_reach_part_admin_loyal
 		desc = "bpm_reach_desc_admin_loyal"
 		format = "BPM_REACH_FMT_ADMIN_LOYAL"
@@ -989,6 +1075,10 @@ bpm_revcell_grow_chance = {
 		limit = { bpm_state_reach_category >= 3 }
 		value = bpm_revcell_chance_weak
 	}
+	else_if = {
+		limit = { bpm_action_cell_level > 0 }
+		value = bpm_revcell_chance_counter
+	}
 }
 
 # this = state
@@ -1002,6 +1092,9 @@ bpm_revcell_shrink_chance = {
 	else_if = {
 		limit = { bpm_state_reach_category <= 3 }
 		value = bpm_revcell_chance_weak
+	}
+	else = {
+		value = bpm_revcell_chance_counter
 	}
 }
 

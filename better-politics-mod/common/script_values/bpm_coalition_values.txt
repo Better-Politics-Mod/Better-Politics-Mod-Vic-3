@@ -59,6 +59,68 @@ bpm_total_action_clout = {
 	}
 }
 
+bpm_revolt_join_base_margin = 0.25
+bpm_revolt_join_full_laxity_clout = 0.4
+bpm_revolt_join_full_laxity_state_share = 0.2
+
+# this = country
+bpm_revolt_country_state_count = {
+	value = 0
+	every_scope_state = {
+		add = 1
+	}
+	every_direct_subject = {
+		limit = { bpm_is_rival_government = yes }
+		every_scope_state = {
+			add = 1
+		}
+	}
+	min = 1
+}
+
+# this = action
+# scope:ig
+bpm_revolt_rival_state_share = {
+	value = 0
+	if = {
+		limit = { exists = var:bpm_rival_government }
+		var:bpm_rival_government = {
+			every_scope_state = {
+				add = 1
+			}
+		}
+		divide = scope:ig.owner.bpm_revolt_country_state_count
+	}
+}
+
+# this = action
+# scope:ig
+bpm_revolt_join_laxity = {
+	value = bpm_total_action_clout
+	divide = bpm_revolt_join_full_laxity_clout
+	add = {
+		value = bpm_revolt_rival_state_share
+		divide = bpm_revolt_join_full_laxity_state_share
+	}
+	add = {
+		value = scope:ig.bpm_ig_revolt_weak_months
+		divide = bpm_revolt_weak_max_months
+	}
+	max = 1
+}
+
+# this = action
+# scope:ig
+bpm_revolt_join_margin = {
+	value = bpm_friendly_action_clout
+	subtract = bpm_hostile_action_clout
+	subtract = {
+		value = 1
+		subtract = bpm_revolt_join_laxity
+		multiply = bpm_revolt_join_base_margin
+	}
+}
+
 
 # this = flag
 # scope:ig
@@ -149,6 +211,13 @@ bpm_ig_attraction_to_revolt = {
 		}
 	}
 	if = {
+		limit = { bpm_ig_is_state_institutional = yes }
+		multiply = {
+			value = 0
+			desc = "bpm_attraction_reason_state_institutional"
+		}
+	}
+	if = {
 		limit = { bpm_can_revolt_ig = no }
 		multiply = {
 			value = 0
@@ -163,6 +232,27 @@ bpm_ig_attraction_to_revolt = {
 		}
 	}
 }
+
+# this = ig
+bpm_ig_revolt_weak_months = {
+	value = 0
+	save_temporary_scope_as = bpm_weak_revolt_ig
+	owner = {
+		every_in_list = {
+			variable = bpm_active_actions
+			limit = {
+				var:bpm_action_type ?= flag:bpm_action_revolt
+				has_variable = bpm_revolt_weak_months
+				is_target_in_variable_list = {
+					name = bpm_actively_involved
+					target = scope:bpm_weak_revolt_ig
+				}
+			}
+			add = var:bpm_revolt_weak_months
+		}
+	}
+}
+
 
 # this = ig
 bpm_ig_attraction_to_take_down_coalition = {

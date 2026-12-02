@@ -180,30 +180,23 @@ bpm_ig_switch_to_selected_action = {
 # saves scope:chosen_action if an existing action of that type is friendly enough to join
 bpm_ig_find_joinable_action = {
 	scope:country = {
-		every_in_list = {
+		ordered_in_list = {
 			variable = bpm_active_actions
 			limit = {
 				var:bpm_action_type ?= scope:selected_action_type
-			}
-			if = {
-				limit = {
-					NOT = { exists = scope:chosen_action }
-					OR = {
-						bpm_action_is_single_instance = yes
-						bpm_ig_willing_to_join_action = yes
-					}
+				OR = {
+					bpm_action_is_single_instance = yes
+					bpm_ig_willing_to_join_action = yes
 				}
-				save_scope_as = chosen_action
 			}
+			position = 0
+			order_by = bpm_total_action_clout
+			save_scope_as = chosen_action
 		}
 	}
 }
 
 # scope:ig, scope:country, scope:selected_action_type
-# If the IG is already doing an action of the type it wants (so bpm_ig_switch_to_selected_action did nothing)
-# that action is kept as scope:current_action, unless there is another action of the same type
-# with a higher total clout that the IG is willing to join.
-# In that case the current action is destroyed and the IG joins the other one.
 # saves scope:current_action
 bpm_ig_keep_or_upgrade_action = {
 	if = {
@@ -235,32 +228,7 @@ bpm_ig_keep_or_upgrade_action = {
 				limit = {
 					exists = scope:chosen_action
 				}
-				scope:current_action = {
-					save_scope_as = action
-				}
 				clear_saved_scope = current_action
-
-				if = {
-					limit = {
-						scope:action = { has_variable = bpm_rival_government }
-						scope:chosen_action = {
-							NOT = { has_variable = bpm_rival_government }
-						}
-					}
-					scope:chosen_action = {
-						set_variable = {
-							name = bpm_rival_government
-							value = scope:action.var:bpm_rival_government
-						}
-					}
-					scope:action = {
-						remove_variable = bpm_rival_government
-					}
-				}
-
-				bpm_destroy_action = yes
-				clear_saved_scope = action
-
 				bpm_ig_join_chosen_action = yes
 			}
 		}
@@ -417,6 +385,20 @@ bpm_actions_weekly = {
 	}
 
 	bpm_update_rival_government_anger = yes
+
+	clear_saved_scope = country
+}
+
+bpm_actions_monthly = {
+	save_scope_as = country
+
+	every_in_list = {
+		variable = bpm_active_actions
+		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
+		save_scope_as = action
+		bpm_action_revolt_monthly = yes
+		clear_saved_scope = action
+	}
 
 	clear_saved_scope = country
 }

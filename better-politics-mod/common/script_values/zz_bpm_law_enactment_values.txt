@@ -37,6 +37,19 @@ bpm_law_enactment_vote_threshold = {
 			desc = "BPM_VALUE_FROM_GOVERNMENT_CLOUT"
 		}
 	}
+	else_if = {
+		limit = {
+			scope:law.type = law_type:law_repeatable_special_elect_ruler
+		}
+		value = {
+			value = 0
+			if = {
+				limit = { exists = var:bpm_elect_ruler_best_votes }
+				value = var:bpm_elect_ruler_best_votes
+			}
+			desc = "BPM_VALUE_FROM_BEST_CANDIDATE"
+		}
+	}
 	else = {
 		value = {
 			desc = "BPM_VALUE_FROM_BASE_VOTE_THRESHOLD"
@@ -78,8 +91,46 @@ bpm_law_enactment_vote_threshold = {
 	}
 }
 
+# this = ig
+bpm_ig_election_vote_share = {
+	value = 0
+	if = {
+		limit = { has_variable = bpm_election_vote_share }
+		value = var:bpm_election_vote_share
+	}
+}
+
+# this = ig
+bpm_ig_vote_weight = {
+	if = {
+		limit = { NOT = { exists = scope:law } }
+		owner.currently_enacting_law ?= { save_temporary_scope_as = law }
+	}
+	if = {
+		limit = {
+			scope:law.type ?= law_type:law_repeatable_special_elect_ruler
+			owner = { is_player = yes }
+		}
+		value = bpm_ig_election_vote_share
+	}
+	else = {
+		value = ig_clout
+	}
+}
+
+# this = ig
+bpm_ig_elect_ruler_candidate_order = {
+	if = {
+		limit = { owner = { is_player = yes } }
+		value = bpm_ig_election_vote_share
+	}
+	else = {
+		value = ig_clout
+	}
+}
+
 bpm_ig_voting_clout_percent = {
-	value = ig_clout
+	value = bpm_ig_vote_weight
 	divide = owner.bpm_country_voting_clout
 }
 
@@ -88,7 +139,7 @@ bpm_country_voting_clout = {
 		limit = {
 			bpm_ig_can_vote_on_law = yes
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 }
 
@@ -99,7 +150,7 @@ bpm_country_neutral_clout = {
 			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value = 0
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -116,7 +167,7 @@ bpm_country_yea_votes = {
 			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value > 0
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -129,7 +180,7 @@ bpm_country_opposing_clout = {
 			bpm_ig_law_support_total_value < 0
 			bpm_ig_law_support_total_value > -2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -141,7 +192,7 @@ bpm_country_strongly_opposing_clout = {
 			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value <= -2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -154,7 +205,7 @@ bpm_country_supporting_clout = {
 			bpm_ig_law_support_total_value > 0
 			bpm_ig_law_support_total_value < 2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -166,7 +217,7 @@ bpm_country_strongly_supporting_clout = {
 			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value >= 2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -192,7 +243,7 @@ bpm_country_potential_support = {
 				}
 			}
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -206,7 +257,7 @@ bpm_country_easy_potential_support = {
 				bpm_ig_law_support_total_value >= 0
 			}
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
 	divide = bpm_country_voting_clout
 }
@@ -614,7 +665,10 @@ bpm_ig_law_support_total_value = {
 	}
 	else_if = {
 		limit = {
-			scope:law.type = law_type:law_repeatable_special_take_over_rig
+			OR = {
+				scope:law.type = law_type:law_repeatable_special_take_over_rig
+				scope:law.type = law_type:law_repeatable_special_elect_ruler
+			}
 		}
 		add = bpm_ig_take_over_rig_support
 	}
@@ -737,7 +791,7 @@ bpm_law_enactment_non_marginal_votes = {
 				bpm_ig_is_marginal = no
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 	}
@@ -754,7 +808,7 @@ bpm_law_enactment_yea_votes = {
 				bpm_ig_law_support_total_value > 0
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 		divide = bpm_law_enactment_non_marginal_votes
@@ -771,7 +825,7 @@ bpm_law_enactment_nay_votes = {
 				bpm_ig_law_support_total_value <= 0
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 		divide = bpm_law_enactment_non_marginal_votes

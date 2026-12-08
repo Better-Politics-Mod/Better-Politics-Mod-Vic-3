@@ -358,6 +358,156 @@ types politics_panel_types
 	}
 
 
+	type bpm_elect_ruler_candidate_phase = widget {
+		datacontext = "[Scope.GetInterestGroup]"
+		size = { 160 18 }
+		tooltip = "bpm_elect_ruler_candidate_tt"
+
+		widget = {
+			visible = "[GetScriptedGui('bpm_elect_ruler_is_current_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+			size = { 100% 100% }
+
+			icon = {
+				size = { 100% 100% }
+				using = highlighted_square_selection
+			}
+
+			textbox = {
+				parentanchor = vcenter|hcenter
+				align = nobaseline
+				default_format = "#v"
+				autoresize = yes
+				fontsize_min = 12
+				max_width = 150
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+		}
+
+		widget = {
+			visible = "[GetScriptedGui('bpm_elect_ruler_has_stood_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+			size = { 100% 100% }
+			alpha = 0.8
+
+			background = {
+				using = entry_bg_simple
+			}
+
+			icon = {
+				visible = "[Not(GetScriptedGui('bpm_elect_ruler_is_eliminated_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End))]"
+				position = { 4 0 }
+				size = { 14 14 }
+				parentanchor = vcenter
+				texture = "gfx/interface/icons/generic_icons/checkmark.dds"
+			}
+
+			icon = {
+				visible = "[GetScriptedGui('bpm_elect_ruler_is_eliminated_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+				position = { 4 0 }
+				size = { 14 14 }
+				parentanchor = vcenter
+				texture = "gfx/interface/icons/generic_icons/red_cross.dds"
+			}
+
+			textbox = {
+				parentanchor = vcenter|hcenter
+				align = nobaseline
+				autoresize = yes
+				fontsize_min = 12
+				max_width = 130
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+		}
+
+		widget = {
+			visible = "[GetScriptedGui('bpm_elect_ruler_is_waiting_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+			size = { 100% 100% }
+			alpha = 0.3
+
+			background = {
+				using = entry_bg_simple
+			}
+
+			textbox = {
+				parentanchor = vcenter|hcenter
+				align = nobaseline
+				autoresize = yes
+				fontsize_min = 12
+				max_width = 150
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+		}
+	}
+
+	type bpm_elect_ruler_candidate_card = widget {
+		datacontext = "[Scope.GetInterestGroup]"
+		size = { 150 52 }
+		tooltip = "bpm_elect_ruler_candidate_tt"
+		alpha = "[TransparentIfTrue(GetScriptedGui('bpm_elect_ruler_is_eliminated_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End))]"
+
+		background = {
+			using = fade_right_colored
+			using = frame_small_mask
+			color = "[InterestGroup.GetColor]"
+		}
+
+		icon = {
+			visible = "[GetScriptedGui('bpm_elect_ruler_is_current_gui').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+			size = { 100% 100% }
+			using = highlighted_active_square_selection
+		}
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = expanding
+			margin = { 5 4 }
+			spacing = 5
+
+			widget = {
+				size = { 44 44 }
+				character_portrait_small = {
+					datacontext = "[InterestGroup.GetLeader]"
+					parentanchor = center
+				}
+			}
+
+			vbox = {
+				layoutpolicy_horizontal = expanding
+				layoutpolicy_vertical = expanding
+
+				hbox = {
+					layoutpolicy_horizontal = expanding
+					spacing = 3
+
+					icon = {
+						size = { 20 20 }
+						texture = "[InterestGroup.GetTexture]"
+					}
+
+					textbox = {
+						layoutpolicy_horizontal = expanding
+						size = { 0 20 }
+						align = left|nobaseline
+						elide = right
+						using = fontsize_small
+						text = "[InterestGroup.GetLeader.GetLastNameNoFormatting]"
+					}
+				}
+
+				textbox = {
+					layoutpolicy_horizontal = expanding
+					size = { 0 18 }
+					align = left|nobaseline
+					elide = right
+					using = fontsize_small
+					text = "[InterestGroup.GetCustom('bpm_elect_ruler_candidate_status')]"
+				}
+			}
+		}
+	}
+
 	type bpm_law_enactment_banner = widget {
 		layoutpolicy_horizontal = expanding
 		datacontext = "[GetPlayer.GetLawBeingEnacted]"
@@ -404,6 +554,7 @@ types politics_panel_types
 				spacing = 30
 				
 				hbox = {
+					layoutpolicy_vertical = expanding
 					spacing = 20
 					margin = { 30 0 }
 
@@ -429,6 +580,24 @@ types politics_panel_types
 						# 	using = default_button_action
 						# }
 					}
+					vbox = {
+						visible = "[GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+						layoutpolicy_vertical = expanding
+						margin = { 0 10 }
+
+						expand = {}
+
+						vbox = {
+							datamodel = "[GetPlayer.MakeScope.GetList('bpm_elect_ruler_candidates')]"
+							spacing = 2
+
+							item = {
+								bpm_elect_ruler_candidate_phase = {}
+							}
+						}
+
+						expand = {}
+					}
 					# Successes & Setbacks
 					vbox = {
 						layoutpolicy_horizontal = preferred
@@ -436,7 +605,7 @@ types politics_panel_types
 						margin = { 0 10 }
 						spacing = 3
 						tooltip = "[GetPlayer.GetLawEnactmentProgressDesc]"
-						visible = "[GreaterThan_int32(GetPlayer.GetMaxLawEnactmentSetbacks, '(int32)0')]"
+						visible = "[And(GreaterThan_int32(GetPlayer.GetMaxLawEnactmentSetbacks, '(int32)0'), Not(GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)))]"
 
 						hbox = {
 							layoutpolicy_horizontal = preferred
@@ -585,6 +754,23 @@ types politics_panel_types
 					layoutpolicy_vertical = expanding
 					layoutpolicy_horizontal = expanding
 					hbox = {
+						visible = "[GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+						layoutpolicy_horizontal = expanding
+						spacing = 8
+
+						expand = {}
+
+						hbox = {
+							datamodel = "[GetPlayer.MakeScope.GetList('bpm_elect_ruler_candidates')]"
+							spacing = 8
+							item = {
+								bpm_elect_ruler_candidate_card = {}
+							}
+						}
+
+						expand = {}
+					}
+					hbox = {
 						layoutpolicy_horizontal = expanding
 						margin = { 20 0 }
 						textbox = {
@@ -643,6 +829,19 @@ types politics_panel_types
 						}
 					}
 					hbox = {
+						visible = "[GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+						layoutpolicy_horizontal = expanding
+						margin = { 20 0 }
+						textbox = {
+							layoutpolicy_horizontal = expanding
+							size = { 0 22 }
+							align = nobaseline|center
+							elide = right
+							text = "bpm_elect_ruler_best_line"
+						}
+					}
+					hbox = {
+						visible = "[Not(GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End))]"
 						layoutpolicy_horizontal = expanding
 						margin = { 20 0 }
 						textbox = {
@@ -666,6 +865,7 @@ types politics_panel_types
 						layoutpolicy_vertical = expanding
 					}
 					hbox = {
+						visible = "[Not(GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End))]"
 						layoutpolicy_vertical = expanding
 						layoutpolicy_horizontal = expanding
 						margin = { 20 10 }

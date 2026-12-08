@@ -1,0 +1,201 @@
+﻿# this = country
+bpm_elect_ruler_start = {
+	bpm_elect_ruler_clear = yes
+	bpm_elect_ruler_build_candidates = yes
+	if = {
+		limit = {
+			any_in_list = {
+				variable = bpm_elect_ruler_candidates
+				always = yes
+			}
+		}
+		if = {
+			limit = { enacting_any_law = yes }
+			cancel_enactment = yes
+		}
+		set_variable = bpm_electing_ruler
+		bpm_elect_ruler_next_candidate = yes
+		bpm_enact_special_law = {
+			LAW = law_repeatable_special_elect_ruler
+		}
+		add_enactment_modifier = {
+			name = bpm_electing_ruler_enactment
+		}
+	}
+}
+
+# this = country
+bpm_elect_ruler_build_candidates = {
+	ordered_interest_group = {
+		limit = {
+			exists = leader
+			has_variable = bpm_election_vote_share
+		}
+		order_by = bpm_ig_election_vote_share
+		max = 2
+		check_range_bounds = no
+		set_variable = bpm_elect_ruler_is_candidate
+	}
+	ordered_interest_group = {
+		limit = {
+			exists = leader
+		}
+		order_by = ig_clout
+		max = 2
+		check_range_bounds = no
+		set_variable = bpm_elect_ruler_is_candidate
+	}
+	set_variable = {
+		name = bpm_elect_ruler_rank_counter
+		value = 0
+	}
+	ordered_interest_group = {
+		limit = {
+			has_variable = bpm_elect_ruler_is_candidate
+		}
+		order_by = bpm_ig_elect_ruler_candidate_order
+		max = 5
+		check_range_bounds = no
+		remove_variable = bpm_elect_ruler_is_candidate
+		owner = {
+			change_variable = {
+				name = bpm_elect_ruler_rank_counter
+				add = 1
+			}
+			add_to_variable_list = {
+				name = bpm_elect_ruler_candidates
+				target = prev
+			}
+		}
+		set_variable = {
+			name = bpm_elect_ruler_rank
+			value = owner.var:bpm_elect_ruler_rank_counter
+		}
+	}
+	remove_variable = bpm_elect_ruler_rank_counter
+}
+
+# this = country
+bpm_elect_ruler_next_candidate = {
+	ordered_in_list = {
+		variable = bpm_elect_ruler_candidates
+		limit = {
+			NOT = { has_variable = bpm_elect_ruler_votes }
+		}
+		order_by = {
+			value = 0
+			subtract = var:bpm_elect_ruler_rank
+		}
+		position = 0
+		check_range_bounds = no
+		owner = {
+			set_variable = {
+				name = bpm_proposed_ruling_ig
+				value = prev
+			}
+		}
+	}
+}
+
+# this = country
+# scope:law = Electing a Ruler
+bpm_elect_ruler_round = {
+	var:bpm_proposed_ruling_ig = {
+		set_variable = {
+			name = bpm_elect_ruler_votes
+			value = owner.bpm_country_yea_votes
+		}
+		save_scope_as = bpm_elect_ruler_voted
+	}
+	if = {
+		limit = {
+			OR = {
+				NOT = { exists = var:bpm_elect_ruler_best }
+				scope:bpm_elect_ruler_voted.var:bpm_elect_ruler_votes > var:bpm_elect_ruler_best_votes
+			}
+		}
+		set_variable = {
+			name = bpm_elect_ruler_best
+			value = scope:bpm_elect_ruler_voted
+		}
+		set_variable = {
+			name = bpm_elect_ruler_best_votes
+			value = scope:bpm_elect_ruler_voted.var:bpm_elect_ruler_votes
+		}
+	}
+	if = {
+		limit = {
+			any_in_list = {
+				variable = bpm_elect_ruler_candidates
+				NOT = { has_variable = bpm_elect_ruler_votes }
+			}
+		}
+		bpm_elect_ruler_next_candidate = yes
+		bpm_update_enactment_approval_caches = yes
+	}
+	else = {
+		set_variable = {
+			name = bpm_proposed_ruling_ig
+			value = var:bpm_elect_ruler_best
+		}
+		add_enactment_phase = 1
+	}
+}
+
+# this = country
+bpm_elect_ruler_install_winner = {
+	save_scope_as = bpm_elect_ruler_country
+	clear_variable_list = bpm_ruling_coalition
+	var:bpm_elect_ruler_best.leader ?= {
+		if = {
+			limit = {
+				NOT = { scope:bpm_elect_ruler_country.ruler ?= this }
+			}
+			set_character_as_ruler = yes
+		}
+	}
+	bpm_update_hog = yes
+	bpm_update_government_and_opposition = yes
+}
+
+# this = country
+bpm_elect_ruler_on_enactment_ended = {
+	if = {
+		limit = {
+			has_variable = bpm_electing_ruler
+			NOT = { currently_enacting_law.type ?= law_type:law_repeatable_special_elect_ruler }
+		}
+		remove_variable = bpm_electing_ruler
+		if = {
+			limit = { has_variable = bpm_proposed_ruling_ig }
+			remove_variable = bpm_proposed_ruling_ig
+		}
+	}
+}
+
+# this = country
+bpm_elect_ruler_clear = {
+	every_in_list = {
+		variable = bpm_elect_ruler_candidates
+		limit = { has_variable = bpm_elect_ruler_votes }
+		remove_variable = bpm_elect_ruler_votes
+	}
+	every_in_list = {
+		variable = bpm_elect_ruler_candidates
+		limit = { has_variable = bpm_elect_ruler_rank }
+		remove_variable = bpm_elect_ruler_rank
+	}
+	clear_variable_list = bpm_elect_ruler_candidates
+	if = {
+		limit = { has_variable = bpm_elect_ruler_best }
+		remove_variable = bpm_elect_ruler_best
+	}
+	if = {
+		limit = { has_variable = bpm_elect_ruler_best_votes }
+		remove_variable = bpm_elect_ruler_best_votes
+	}
+	if = {
+		limit = { has_variable = bpm_proposed_ruling_ig }
+		remove_variable = bpm_proposed_ruling_ig
+	}
+}

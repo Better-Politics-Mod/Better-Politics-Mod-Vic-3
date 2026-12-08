@@ -3,83 +3,51 @@
 # scope:country
 # scope:action
 bpm_action_revolt_do = {
-	scope:action = {
-		ordered_in_list = {
-			variable = bpm_actively_involved
-			order_by = ig_clout
-			save_scope_as = revolt_leader
-		}
+	scope:country = {
+		bpm_revolt_triumphant_check = yes
 	}
+}
+
+# scope:country
+# scope:action
+bpm_action_revolt_monthly = {
+	bpm_revolt_update_weak_months = yes
 	scope:country = {
 		bpm_shrink_or_grow_in_states = yes
-		bpm_revolt_triumphant_check = yes
-		bpm_revolt_post_toast = { list = bpm_revolt_toast_grows msg = bpm_revolution_grows }
-		bpm_revolt_post_toast = { list = bpm_revolt_toast_spillover msg = bpm_revolution_spillover }
-		bpm_revolt_post_toast = { list = bpm_revolt_toast_shrinks msg = bpm_revolution_shrinks }
-		bpm_revolt_post_toast = { list = bpm_revolt_toast_subsides msg = bpm_revolution_subsides }
-	}
-	clear_saved_scope = revolt_leader
-}
-
-# this = state_region
-# scope:country
-bpm_revolt_queue_toast = {
-	scope:country = {
-		add_to_variable_list = {
-			name = $list$
-			target = prev
-		}
 	}
 }
 
-# this = country
-bpm_revolt_post_toast = {
-	if = {
-		limit = { has_variable_list = $list$ }
-		set_local_variable = {
-			name = bpm_revolt_toast_n
-			value = 0
+# scope:action
+bpm_revolt_update_weak_months = {
+	scope:action = {
+		if = {
+			limit = { bpm_revolt_action_clout < bpm_revolt_weak_clout }
+			if = {
+				limit = { NOT = { has_variable = bpm_revolt_weak_months } }
+				set_variable = {
+					name = bpm_revolt_weak_months
+					value = 1
+				}
+			}
+			else_if = {
+				limit = { var:bpm_revolt_weak_months < bpm_revolt_weak_max_months }
+				change_variable = {
+					name = bpm_revolt_weak_months
+					add = 1
+				}
+			}
 		}
-		every_in_list = {
-			variable = $list$
-			change_local_variable = {
-				name = bpm_revolt_toast_n
-				add = 1
+		else_if = {
+			limit = { has_variable = bpm_revolt_weak_months }
+			change_variable = {
+				name = bpm_revolt_weak_months
+				add = -1
 			}
 			if = {
-				limit = { local_var:bpm_revolt_toast_n = 1 }
-				save_scope_as = revolt_toast_1
-			}
-			else_if = {
-				limit = { local_var:bpm_revolt_toast_n = 2 }
-				save_scope_as = revolt_toast_2
-			}
-			else_if = {
-				limit = { local_var:bpm_revolt_toast_n = 3 }
-				save_scope_as = revolt_toast_3
+				limit = { var:bpm_revolt_weak_months <= 0 }
+				remove_variable = bpm_revolt_weak_months
 			}
 		}
-		save_scope_value_as = {
-			name = revolt_toast_count
-			value = local_var:bpm_revolt_toast_n
-		}
-		save_scope_value_as = {
-			name = revolt_toast_others
-			value = {
-				value = local_var:bpm_revolt_toast_n
-				add = -3
-			}
-		}
-		scope:revolt_toast_1 = {
-			post_notification = $msg$
-		}
-		clear_variable_list = $list$
-		remove_local_variable = bpm_revolt_toast_n
-		clear_saved_scope = revolt_toast_1
-		clear_saved_scope = revolt_toast_2
-		clear_saved_scope = revolt_toast_3
-		clear_saved_scope = revolt_toast_count
-		clear_saved_scope = revolt_toast_others
 	}
 }
 
@@ -111,7 +79,7 @@ bpm_shrink_or_grow_in_states = {
 				variable = bpm_revcells
 				random_scope_state = {
 					limit = { bpm_state_in_revolt_country = { COUNTRY = scope:country } }
-					bpm_revcell_weekly_roll = yes
+					bpm_revcell_monthly_roll = yes
 				}
 			}
 		}
@@ -148,6 +116,7 @@ bpm_revolt_spawn_cells_in_country = {
 		limit = {
 			turmoil >= 0.25
 			bpm_action_cell_level = 0
+			bpm_state_reach_category >= 3
 			bpm_revcell_grow_chance > 0
 		}
 		random = {
@@ -162,7 +131,7 @@ bpm_revolt_spawn_cells_in_country = {
 # this = state
 # scope:country
 # scope:action
-bpm_revcell_weekly_roll = {
+bpm_revcell_monthly_roll = {
 	random_list = {
 		0 = {
 			modifier = {
@@ -219,16 +188,6 @@ bpm_increase_revcell = {
 			remove_local_variable = new_level
 		}
 	}
-	if = {
-		limit = { has_local_variable = bpm_revolt_is_spillover }
-		bpm_revolt_queue_toast = { list = bpm_revolt_toast_spillover }
-	}
-	else_if = {
-		limit = {
-			NOT = { bpm_has_revcell_level = { lvl = 1 } }
-		}
-		bpm_revolt_queue_toast = { list = bpm_revolt_toast_grows }
-	}
 }
 
 bpm_reduce_revcell = {
@@ -242,13 +201,11 @@ bpm_reduce_revcell = {
 				key = prev
 			}
 		}
-		bpm_revolt_queue_toast = { list = bpm_revolt_toast_subsides }
 	}
 	else_if = {
 		limit = {
 			bpm_has_revcell = yes
 		}
-		bpm_revolt_queue_toast = { list = bpm_revolt_toast_shrinks }
 		scope:action = {
 			set_local_variable = {
 				name = new_level
@@ -272,9 +229,7 @@ bpm_reduce_cell_level = {
 }
 
 bpm_increase_cell_level_spillover = {
-	set_local_variable = bpm_revolt_is_spillover
 	bpm_increase_revcell = yes
-	remove_local_variable = bpm_revolt_is_spillover
 }
 
 bpm_increase_cell_level = {
@@ -331,22 +286,22 @@ bpm_increase_or_shrink_tt = {
 		limit = { bpm_state_in_revolt_country = { COUNTRY = scope:country } }
 		if = {
 			limit = { bpm_state_reach_category = 1 }
-			custom_tooltip = "bpm_cell_weekly_chances_1"
+			custom_tooltip = "bpm_cell_monthly_chances_1"
 		}
 		else_if = {
 			limit = { bpm_state_reach_category = 2 }
-			custom_tooltip = "bpm_cell_weekly_chances_2"
+			custom_tooltip = "bpm_cell_monthly_chances_2"
 		}
 		else_if = {
 			limit = { bpm_state_reach_category = 3 }
-			custom_tooltip = "bpm_cell_weekly_chances_3"
+			custom_tooltip = "bpm_cell_monthly_chances_3"
 		}
 		else_if = {
 			limit = { bpm_state_reach_category = 4 }
-			custom_tooltip = "bpm_cell_weekly_chances_4"
+			custom_tooltip = "bpm_cell_monthly_chances_4"
 		}
 		else = {
-			custom_tooltip = "bpm_cell_weekly_chances_5"
+			custom_tooltip = "bpm_cell_monthly_chances_5"
 		}
 	}
 }
@@ -381,7 +336,6 @@ bpm_revolt_triumphant_check = {
 		scope:action.var:bpm_rival_government = {
 			every_scope_state = {
 				limit = {
-					is_capital = no
 					has_variable = bpm_swapped
 					bpm_action_cell_level <= 1
 				}
@@ -442,7 +396,10 @@ bpm_revolt_triumphant_check = {
 			scope:action.var:bpm_rival_government = {
 				save_temporary_scope_as = rival_government
 			}
-			bpm_state_flip_to_rival = yes
+			if = {
+				limit = { bpm_state_can_join_rival_government = yes }
+				bpm_state_flip_to_rival = yes
+			}
 		}
 		else_if = {
 			limit = { bpm_state_is_revolution_candidate = yes }

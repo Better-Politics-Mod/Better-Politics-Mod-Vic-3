@@ -24,18 +24,23 @@ bpm_ig_is_friendly = {
 
 # this = action
 # scope:ig
-# If friendly action clout > 50%
-# or friendly action clout > 25% and hostile action clout = 0%
-# then the IG is willing to join the action
 bpm_ig_willing_to_join_action = {
 	save_temporary_scope_value_as = {
 		name = bpm_friendly_clout
 		value = bpm_friendly_action_clout
 	}
-	scope:bpm_friendly_clout > 0.25
 	OR = {
-		scope:bpm_friendly_clout > 0.5
-		bpm_hostile_action_clout < 0.01
+		AND = {
+			scope:bpm_friendly_clout > 0.25
+			OR = {
+				scope:bpm_friendly_clout > 0.5
+				bpm_hostile_action_clout < 0.01
+			}
+		}
+		AND = {
+			var:bpm_action_type ?= flag:bpm_action_revolt
+			bpm_revolt_join_margin > 0
+		}
 	}
 }
 
@@ -157,6 +162,43 @@ bpm_ig_is_angry_coalition_member = {
 		is_target_in_variable_list = {
 			name = bpm_ruling_coalition
 			target = scope:bpm_coalition_member_ig
+		}
+	}
+}
+
+# this = ig
+bpm_ig_belongs_in_government = {
+	OR = {
+		owner.var:bpm_ruling_ig ?= this
+		AND = {
+			exists = party
+			owner.var:bpm_ruling_ig.party ?= party
+		}
+		owner = {
+			has_variable_list = bpm_ruling_coalition
+			is_target_in_variable_list = {
+				name = bpm_ruling_coalition
+				target = prev
+			}
+		}
+	}
+}
+
+# this = country
+bpm_government_matches_coalition = {
+	NOT = {
+		any_interest_group = {
+			OR = {
+				AND = {
+					is_in_government = yes
+					bpm_ig_belongs_in_government = no
+				}
+				AND = {
+					is_in_government = no
+					is_marginal = no
+					bpm_ig_belongs_in_government = yes
+				}
+			}
 		}
 	}
 }

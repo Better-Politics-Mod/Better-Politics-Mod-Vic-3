@@ -2,6 +2,18 @@
 	value = 0.1
 }
 
+bpm_law_enactment_success_vote_contribution = {
+	value = 0
+	add = bpm_country_yea_votes
+	divide = 2
+	if = {
+		limit = {
+			enactment_phase = 2
+		}
+		value = 10
+	}
+}
+
 bpm_total_government_clout = {
 	value = 0
 	every_interest_group = {
@@ -12,12 +24,30 @@ bpm_total_government_clout = {
 
 bpm_law_enactment_vote_threshold = {
 	if = {
+		limit = { NOT = { exists = scope:law } }
+		currently_enacting_law = { save_temporary_scope_as = law }
+	}
+
+	if = {
 		limit = {
-			currently_enacting_law.type = law_type:law_repeatable_special_take_over_rig
+			scope:law.type = law_type:law_repeatable_special_take_over_rig
 		}
 		value = {
 			value = bpm_total_government_clout
 			desc = "BPM_VALUE_FROM_GOVERNMENT_CLOUT"
+		}
+	}
+	else_if = {
+		limit = {
+			scope:law.type = law_type:law_repeatable_special_elect_ruler
+		}
+		value = {
+			value = 0
+			if = {
+				limit = { exists = var:bpm_elect_ruler_best_votes }
+				value = var:bpm_elect_ruler_best_votes
+			}
+			desc = "BPM_VALUE_FROM_BEST_CANDIDATE"
 		}
 	}
 	else = {
@@ -32,7 +62,7 @@ bpm_law_enactment_vote_threshold = {
 	}
 	if = {
 		limit = {
-			bpm_is_changing_constitutional_law = yes
+			scope:law = { bpm_law_is_constitutional = yes }
 		}
 		add = {
 			desc = "BPM_VALUE_FROM_CONSTITUTIONAL_CHANGE"
@@ -41,12 +71,75 @@ bpm_law_enactment_vote_threshold = {
 	}
 	if = {
 		limit = {
-			currently_enacting_law.type = law_type:law_repeatable_special_form_coalition
+			scope:law.type = law_type:law_repeatable_special_form_coalition
 		}
 		add = {
 			desc = "BPM_VALUE_FROM_COALITION_FORMATION"
 			value = -0.2
 		}
+	}
+	if = {
+		limit = {
+			scope:law = {
+				bpm_law_is_edict = yes
+			}
+		}
+		value = {
+			desc = "BPM_VALUE_FROM_EDICT"
+			value = 1
+		}
+	}
+}
+
+# this = ig
+bpm_ig_election_vote_share = {
+	value = 0
+	if = {
+		limit = { has_variable = bpm_election_vote_share }
+		value = var:bpm_election_vote_share
+	}
+}
+
+# this = ig
+bpm_ig_vote_weight = {
+	if = {
+		limit = { NOT = { exists = scope:law } }
+		owner.currently_enacting_law ?= { save_temporary_scope_as = law }
+	}
+	if = {
+		limit = {
+			scope:law.type ?= law_type:law_repeatable_special_elect_ruler
+			owner = { is_player = yes }
+		}
+		value = bpm_ig_election_vote_share
+	}
+	else = {
+		value = ig_clout
+	}
+}
+
+# this = ig
+bpm_ig_elect_ruler_candidate_order = {
+	if = {
+		limit = { owner = { is_player = yes } }
+		value = bpm_ig_election_vote_share
+	}
+	else = {
+		value = ig_clout
+	}
+}
+
+bpm_ig_voting_clout_percent = {
+	value = bpm_ig_vote_weight
+	divide = owner.bpm_country_voting_clout
+}
+
+bpm_country_voting_clout = {
+	every_interest_group = {
+		limit = {
+			bpm_ig_can_vote_on_law = yes
+		}
+		add = bpm_ig_vote_weight
 	}
 }
 
@@ -54,10 +147,12 @@ bpm_country_neutral_clout = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value = 0
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_nay_votes = {
@@ -69,58 +164,69 @@ bpm_country_yea_votes = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value > 0
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_opposing_clout = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value < 0
 			bpm_ig_law_support_total_value > -2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_strongly_opposing_clout = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value <= -2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_supporting_clout = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value > 0
 			bpm_ig_law_support_total_value < 2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_strongly_supporting_clout = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			bpm_ig_law_support_total_value >= 2
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_potential_support = {
 	value = 0
 	every_interest_group = {
 		limit = {
+			bpm_ig_can_vote_on_law = yes
 			OR = {
 				bpm_ig_law_support_total_value > 0
 				AND = {
@@ -137,27 +243,24 @@ bpm_country_potential_support = {
 				}
 			}
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
 bpm_country_easy_potential_support = {
 	value = 0
 	every_interest_group = {
 		limit = {
-			OR = {
-				bpm_ig_law_support_total_value > 0
-				AND = {
-					bpm_ig_law_support_total_value = 0
-					amenability >= 50
-				}
-			}
+			bpm_ig_can_vote_on_law = yes
+			bpm_ig_law_support_total_value >= 0
 		}
-		add = ig_clout
+		add = bpm_ig_vote_weight
 	}
+	divide = bpm_country_voting_clout
 }
 
-bpm_law_hog_power = {
+bpm_law_executive_power = {
 	if = {
 		limit = {
 			type = law_type:law_advisory_body
@@ -273,7 +376,7 @@ bpm_law_ig_support_value = {
 }
 
 bpm_vetoer_law_support_from_movements = {
-	save_temporary_scope_as = ig_for_calc
+	var:bpm_ruling_ig = { save_temporary_scope_as = ig_for_calc }
 	value = 0
 	if = { #positive movements
 		limit = {
@@ -463,12 +566,38 @@ bpm_ig_coalition_formation_support = {
 				desc = "bpm_ig_coalition_support_neutral_institutional"
 			}
 		}
-
+	}
+	if = {
+		limit = {
+			owner = { modifier:country_bpm_strong_party_system_bool = yes }
+			exists = owner.var:bpm_ruling_ig
+			NOT = { owner.var:bpm_ruling_ig = this }
+		}
+		if = {
+			limit = {
+				owner.var:bpm_ruling_ig = { save_temporary_scope_as = other_ig }
+				bpm_ig_shares_bpm_party_with_other_ig = yes
+			}
+			add = {
+				value = 1
+				desc = "bpm_ig_coalition_support_party_mate"
+			}
+		}
 		else = {
 			add = {
 				value = -1
-				desc = "bpm_ig_coalition_support_neutral"
+				desc = "bpm_ig_coalition_support_other_party"
 			}
+		}
+	}
+	if = {
+		limit = {
+			has_ideology = ideology:ideology_provgov_member
+			NOT = { owner.var:bpm_ruling_ig ?= this }
+		}
+		add = {
+			value = 100
+			desc = "bpm_ig_coalition_support_provgov_member"
 		}
 	}
 }
@@ -477,12 +606,8 @@ bpm_ig_law_support_total_value = {
 	value = 0
 
 	if = {
-		limit = {
-			NOT = {exists = scope:law}
-		}
-		owner.currently_enacting_law ?= {
-			save_temporary_scope_as = law
-		}
+		limit = { NOT = { exists = scope:law } }
+		owner.currently_enacting_law = { save_temporary_scope_as = law }
 	}
 
 	if = {
@@ -538,7 +663,10 @@ bpm_ig_law_support_total_value = {
 	}
 	else_if = {
 		limit = {
-			scope:law.type = law_type:law_repeatable_special_take_over_rig
+			OR = {
+				scope:law.type = law_type:law_repeatable_special_take_over_rig
+				scope:law.type = law_type:law_repeatable_special_elect_ruler
+			}
 		}
 		add = bpm_ig_take_over_rig_support
 	}
@@ -565,14 +693,10 @@ bpm_ig_law_support_total_value = {
 
 bpm_law_enactment_executive_approval = {
 	value = 0
-
+	
 	if = {
-		limit = {
-			NOT = {exists = scope:law}
-		}
-		currently_enacting_law ?= {
-			save_temporary_scope_as = law
-		}
+		limit = { NOT = { exists = scope:law } }
+		currently_enacting_law = { save_temporary_scope_as = law }
 	}
 
 	add = {
@@ -583,10 +707,10 @@ bpm_law_enactment_executive_approval = {
 
 
 	add = {
-		scope:law = { value = bpm_law_hog_power }
-		scope:law.currently_active_law_in_group = { subtract = bpm_law_hog_power}
-		multiply = 4
-		desc = "bpm_hog_power_difference"
+		scope:law = { value = bpm_law_executive_power }
+		scope:law.currently_active_law_in_group = { subtract = bpm_law_executive_power}
+		multiply = 2
+		desc = "bpm_executive_power_difference"
 	}
 	multiply = {
 		value = 1
@@ -626,6 +750,34 @@ bpm_law_enactment_executive_approval = {
 	}
 }
 
+bpm_executive_edict_support = {
+	if = {
+		limit = { NOT = { exists = scope:law } }
+		owner.currently_enacting_law = { save_temporary_scope_as = law }
+	}
+
+	value = {
+		value = bpm_law_enactment_executive_approval
+		multiply = bpm_law_executive_edict_urgency
+	}
+	if = {
+		limit = {
+			owner.bpm_country_yea_votes > owner.bpm_law_enactment_vote_threshold
+		}
+		multiply = 0.4
+	}
+	else_if = {
+		limit = {
+			owner.bpm_country_easy_potential_support > owner.bpm_law_enactment_vote_threshold
+		}
+		multiply = 0.6
+	}
+}
+
+bpm_law_executive_edict_urgency = {
+	value = 1
+}
+
 # IG scope
 
 bpm_law_enactment_non_marginal_votes = {
@@ -637,7 +789,7 @@ bpm_law_enactment_non_marginal_votes = {
 				bpm_ig_is_marginal = no
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 	}
@@ -654,7 +806,7 @@ bpm_law_enactment_yea_votes = {
 				bpm_ig_law_support_total_value > 0
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 		divide = bpm_law_enactment_non_marginal_votes
@@ -671,7 +823,7 @@ bpm_law_enactment_nay_votes = {
 				bpm_ig_law_support_total_value <= 0
 			}
 			add = {
-				value = ig_clout
+				value = bpm_ig_vote_weight
 			}
 		}
 		divide = bpm_law_enactment_non_marginal_votes
@@ -711,12 +863,134 @@ bpm_government_law_support = {
 	}
 }
 
-bpm_law_enactment_desire_delta = {
-	value = bpm_law_enactment_desire
-	currently_active_law_in_group = {subtract = bpm_law_enactment_desire}
+bpm_law_approval_score = {
+	save_temporary_scope_as = innerlaw
+	if = {
+		limit = {
+			currently_active_law_in_group = this
+		}
+		owner = {
+			every_interest_group = {
+				limit = {
+					law_stance = {
+						law = scope:innerlaw.type
+						value >= approve
+					}
+				}
+				add = {
+					value = 5
+					multiply = ig_clout
+					if = {
+						limit = {is_in_government = yes}
+						multiply = 2
+					}
+				}
+				if = {
+					limit = {
+    			    	scope:innerlaw.currently_active_law_in_group = {bpm_law_is_constitutional = yes}
+					}
+					add = {
+						value = 3
+						multiply = ig_clout
+					}
+				}
+			}
+			every_interest_group = {
+				limit = {
+					law_stance = {
+						law = scope:innerlaw.type
+						value <= disapprove
+					}
+				}
+				add = {
+					value = -2.5
+					multiply = ig_clout
+					if = {
+						limit = {is_in_government = yes}
+						multiply = 2
+					}
+				}
+			}
+		}
+	}
+	else = {
+		owner = {
+			every_interest_group = {
+				limit = {
+					law_enactment_stance = {
+						law = scope:innerlaw.type
+						value >= approve
+					}
+				}
+				add = {
+					value = 5
+					multiply = ig_clout
+					if = {
+						limit = {is_in_government = yes}
+						multiply = 2
+					}
+				}
+			}
+			every_interest_group = {
+				limit = {
+					law_enactment_stance = {
+						law = scope:innerlaw.type
+						value <= disapprove
+					}
+				}
+				add = {
+					value = -2.5
+					multiply = ig_clout
+					if = {
+						limit = {is_in_government = yes}
+						multiply = 2
+					}
+				}
+			}
+		}
+	}
 }
 
-bpm_law_enactment_desire = {
+bpm_law_docket_score = {
+	save_temporary_scope_as = law
+	scope:law.type = {save_temporary_scope_as = lawtype} #i'm losing my mind
+
+	value = bpm_law_approval_score
+	subtract = currently_active_law_in_group.bpm_law_approval_score
+
+	if = {
+		limit = {
+			scope:lawtype = law_type:law_repeatable_special_take_down_coalition
+		}
+		add = {
+			value = owner.bpm_take_down_coalition_action_clout
+			multiply = bpm_take_down_coalition_desire_per_clout
+		}
+	}
+	if = {
+		limit = {
+			scope:lawtype = law_type:law_repeatable_special_take_over_rig
+		}
+		add = {
+			value = owner.bpm_take_over_rig_action_clout
+			multiply = bpm_take_over_rig_desire_per_clout
+		}
+	}
+	if = {
+		limit = {
+			bpm_law_executive_would_edict = yes
+		}
+		add = owner.bpm_executive_edict_support
+	}
+	min = 0
+}
+
+bpm_ai_law_enactment_desire_delta = {
+	value = bpm_ai_law_enactment_desire
+	subtract = currently_active_law_in_group.bpm_ai_law_enactment_desire
+}
+
+bpm_ai_law_enactment_desire = {
 	save_temporary_scope_as = law
 	scope:law.type = {save_temporary_scope_as = lawtype} #i'm losing my mind
 	value = 0
@@ -746,7 +1020,7 @@ bpm_law_enactment_desire = {
 				}
 				if = {
 					limit = {
-    			    	scope:law.currently_active_law_in_group = {bpm_codification_is_constitutional_law = yes}
+    			    	scope:law.currently_active_law_in_group = { bpm_law_is_constitutional = yes}
 					}
 					add = {
 						value = 3

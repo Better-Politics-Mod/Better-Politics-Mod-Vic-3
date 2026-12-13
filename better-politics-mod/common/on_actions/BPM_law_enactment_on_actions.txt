@@ -1,23 +1,4 @@
-﻿on_law_checkpoint_advance = {
-	on_actions = {
-		bpm_update_guarantee_success_on_action
-	}
-
-}
-
-on_law_checkpoint_stall = {
-	on_actions = {
-		bpm_update_guarantee_success_on_action
-	}
-}
-
-on_law_checkpoint_debate = {
-	on_actions = {
-		bpm_update_guarantee_success_on_action
-	}
-}
-
-on_law_enactment_ended = {
+﻿on_law_enactment_ended = {
 	on_actions = {
 		on_bpm_law_enactment_ended
 	}
@@ -42,7 +23,14 @@ on_bpm_law_enactment_ended = {
 }
 
 on_bpm_law_enactment_completed = {
-	effect = {		
+	effect = {
+		if = {
+			limit = {
+				type = law_type:law_repeatable_special_elect_ruler
+				owner = { NOT = { currently_enacting_law.type ?= law_type:law_repeatable_special_form_coalition } }
+			}
+			owner = { bpm_form_ruling_coalition_enactment = yes }
+		}
 		owner = { bpm_update_law_enactment_docket = yes }
 	}
 }
@@ -50,20 +38,6 @@ on_bpm_law_enactment_completed = {
 on_bpm_law_enacted_fail = {
 	effect = {
 		trigger_event = { id = bpm_misc.99 days = 1 }
-	}
-}
-
-bpm_update_guarantee_success_on_action = {
-	effect = {
-		if = {
-			limit = {
-				is_player = yes
-				enacting_any_law = yes
-				enactment_phase >= 2
-			}
-			clear_enactment_modifier = yes
-			add_enactment_modifier = { name = bpm_law_voting_guarantee_success }
-		}
 	}
 }
 
@@ -75,12 +49,21 @@ on_law_checkpoint_success = {
 			limit = {
 				enacting_any_law = yes
 			}
+			currently_enacting_law = {
+				save_scope_as = law
+			}
 			if = {
+				limit = {
+					currently_enacting_law.type ?= law_type:law_repeatable_special_elect_ruler
+				}
+				bpm_elect_ruler_round = yes
+			}
+			else_if = {
 				limit = { is_player = yes }
 				if = {
 					limit = { enactment_phase = 2 }
 					if = {
-						limit = { bpm_country_yea_votes > bpm_law_enactment_vote_threshold }
+						limit = { bpm_country_yea_votes >= bpm_law_enactment_vote_threshold }
 						if = {
 							limit = { bpm_law_enactment_executive_must_accept = yes }
 							save_scope_as = associated_country
@@ -91,20 +74,6 @@ on_law_checkpoint_success = {
 								}
 								bpm_form_ruling_coalition = yes
 							}
-							if = {
-								limit = {
-									currently_enacting_law = {bpm_codification_is_constitutional_law = yes}
-								}
-								currently_enacting_law.type = {
-									bpm_codification_set_constitutional = yes
-								}
-							}
-							else = {
-								currently_enacting_law.type = {
-									bpm_codification_set_legal = yes
-								}
-							}
-							set_variable = bpm_codification_law_passed_by_enactment_consumable
 							add_enactment_phase = 1
 							
 						}
@@ -113,21 +82,11 @@ on_law_checkpoint_success = {
 						}
 					}
 					else = {
-						add_enactment_setback = 1
-						if = {
-							limit = {
-								OR = {
-									enacting_any_law = no
-									enactment_setback_count = 3
-								}
-							}
-							trigger_event = { id = unable_to_enact.2 popup = yes }
-						}
+						trigger_event = { id = unable_to_enact.2 popup = yes }
 					}
 				}
 				else_if = {
 					limit = { enactment_phase = 1 }
-					add_enactment_modifier = { name = bpm_law_voting_guarantee_success }
 					add_enactment_phase = 1
 					trigger_event = { id = law_notification.4 days = 0 }
 				}
@@ -145,12 +104,6 @@ on_law_checkpoint_success = {
 					bpm_form_ruling_coalition = yes
 				}
 				add_enactment_phase = 1
-				if = {
-					limit = {
-						enactment_phase = 2
-					}
-					set_variable = bpm_codification_law_passed_by_enactment_consumable
-				}
 				if = {
 					limit = { enacting_any_law = yes }
 					trigger_event = { id = law_notification.4 days = 0 }

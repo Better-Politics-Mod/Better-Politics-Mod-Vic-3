@@ -180,30 +180,23 @@ bpm_ig_switch_to_selected_action = {
 # saves scope:chosen_action if an existing action of that type is friendly enough to join
 bpm_ig_find_joinable_action = {
 	scope:country = {
-		every_in_list = {
+		ordered_in_list = {
 			variable = bpm_active_actions
 			limit = {
 				var:bpm_action_type ?= scope:selected_action_type
-			}
-			if = {
-				limit = {
-					NOT = { exists = scope:chosen_action }
-					OR = {
-						bpm_action_is_single_instance = yes
-						bpm_ig_willing_to_join_action = yes
-					}
+				OR = {
+					bpm_action_is_single_instance = yes
+					bpm_ig_willing_to_join_action = yes
 				}
-				save_scope_as = chosen_action
 			}
+			position = 0
+			order_by = bpm_total_action_clout
+			save_scope_as = chosen_action
 		}
 	}
 }
 
 # scope:ig, scope:country, scope:selected_action_type
-# If the IG is already doing an action of the type it wants (so bpm_ig_switch_to_selected_action did nothing)
-# that action is kept as scope:current_action, unless there is another action of the same type
-# with a higher total clout that the IG is willing to join.
-# In that case the current action is destroyed and the IG joins the other one.
 # saves scope:current_action
 bpm_ig_keep_or_upgrade_action = {
 	if = {
@@ -235,14 +228,7 @@ bpm_ig_keep_or_upgrade_action = {
 				limit = {
 					exists = scope:chosen_action
 				}
-				scope:current_action = {
-					save_scope_as = action
-				}
 				clear_saved_scope = current_action
-
-				bpm_destroy_action = yes
-				clear_saved_scope = action
-
 				bpm_ig_join_chosen_action = yes
 			}
 		}
@@ -398,6 +384,22 @@ bpm_actions_weekly = {
 		clear_saved_scope = action
 	}
 
+	bpm_update_rival_government_anger = yes
+
+	clear_saved_scope = country
+}
+
+bpm_actions_monthly = {
+	save_scope_as = country
+
+	every_in_list = {
+		variable = bpm_active_actions
+		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
+		save_scope_as = action
+		bpm_action_revolt_monthly = yes
+		clear_saved_scope = action
+	}
+
 	clear_saved_scope = country
 }
 # scope:country
@@ -445,6 +447,7 @@ bpm_destroy_action = {
 		limit = {
 			scope:action.var:bpm_action_type ?= flag:bpm_action_revolt
 		}
+		bpm_rival_government_falls = yes
 		bpm_clear_revolt_stuff = yes
 	}
 	scope:country = {
@@ -465,10 +468,6 @@ bpm_clear_revolt_stuff = {
 				name = bpm_revcells
 				key = scope:action
 			}
-			remove_from_variable_map = {
-				name = bpm_revcell_progress
-				key = scope:action
-			}
 		}
 	}	
 }
@@ -481,7 +480,7 @@ bpm_cache_rig_approval = {
 	if = {
 		limit = { exists = var:bpm_ruling_ig }
 		var:bpm_ruling_ig = { save_temporary_scope_as = ig }
-		every_interest_group = {
+		every_activated_interest_group = {
 			limit = {
 				NOT = { this = scope:ig }
 			}
@@ -617,7 +616,7 @@ bpm_cache_proposed_rig_approval = {
 	if = {
 		limit = { exists = var:bpm_proposed_ruling_ig }
 		var:bpm_proposed_ruling_ig = { save_temporary_scope_as = ig }
-		every_interest_group = {
+		every_activated_interest_group = {
 			limit = {
 				NOT = { this = scope:ig }
 			}
@@ -674,7 +673,10 @@ bpm_update_enactment_approval_caches = {
 	}
 	else_if = {
 		limit = {
-			currently_enacting_law.type ?= law_type:law_repeatable_special_take_over_rig
+			OR = {
+				currently_enacting_law.type ?= law_type:law_repeatable_special_take_over_rig
+				currently_enacting_law.type ?= law_type:law_repeatable_special_elect_ruler
+			}
 		}
 		bpm_cache_rig_approval = yes
 		bpm_cache_proposed_rig_approval = yes
@@ -723,6 +725,32 @@ bpm_take_over_ruling_ig = {
 	bpm_take_over_rig_enactment_ended = yes
 }
 
+# this = ig
+bpm_ig_leave_ruling_coalition = {
+	if = {
+		limit = {
+			NOT = { owner.var:bpm_ruling_ig ?= this }
+			owner = {
+				is_target_in_variable_list = {
+					name = bpm_ruling_coalition
+					target = prev
+				}
+			}
+		}
+		owner = {
+			remove_list_variable = {
+				name = bpm_ruling_coalition
+				target = prev
+			}
+			bpm_update_government_and_opposition = yes
+		}
+		if = {
+			limit = { owner = { is_player = yes } }
+			post_notification = bpm_ig_left_coalition
+		}
+	}
+}
+
 # this = country
 bpm_angry_coalition_members_countdown = {
 	every_interest_group = {
@@ -744,17 +772,7 @@ bpm_angry_coalition_members_countdown = {
 			if = {
 				limit = { var:bpm_months_angry_in_coalition >= bpm_angry_coalition_member_months }
 				remove_variable = bpm_months_angry_in_coalition
-				owner = {
-					remove_list_variable = {
-						name = bpm_ruling_coalition
-						target = prev
-					}
-					bpm_update_government_and_opposition = yes
-				}
-				if = {
-					limit = { owner = { is_player = yes } }
-					post_notification = bpm_ig_left_coalition
-				}
+				bpm_ig_leave_ruling_coalition = yes
 			}
 		}
 		else_if = {

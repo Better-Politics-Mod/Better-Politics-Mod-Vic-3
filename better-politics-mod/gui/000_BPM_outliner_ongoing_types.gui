@@ -6,10 +6,15 @@ types ongoing_outliner_items {
 
 		flowcontainer = {
 			direction = vertical
+			ignoreinvisible = yes
+
+			bpm_elect_ruler_outliner_candidate = {}
 
 			enactment_button = {}
 
 			outliner_law_enactment_events = {}
+
+			bpm_docket_button = {}
 		}
 
 		icon = {
@@ -19,13 +24,159 @@ types ongoing_outliner_items {
 		}
 	}
 
+	type bpm_elect_ruler_outliner_candidate = widget {
+		visible = "[GetScriptedGui('bpm_electing_ruler_gui').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+		datacontext = "[GetPlayer.MakeScope.Var('bpm_proposed_ruling_ig').GetInterestGroup]"
+		size = { 350 35 }
+		tooltip = "bpm_elect_ruler_candidate_tt"
+
+		button = {
+			parentanchor = vcenter
+			using = default_button
+			onclick = "[InformationPanelBar.OpenPanelTab( 'politics', 'enactment' )]"
+			size = { 347 30 }
+		}
+
+		hbox = {
+			spacing = 5
+
+			widget = { size = { 5 25 } }
+
+			textbox = {
+				autoresize = yes
+				size = { 0 20 }
+				text = "bpm_elect_ruler_outliner_label"
+				align = right|nobaseline
+				elide = right
+				using = regular_font
+				margin_right = 10
+			}
+
+			icon = {
+				size = { 35 35 }
+				texture = "[InterestGroup.GetTexture]"
+			}
+
+			textbox = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 20 }
+				text = "[InterestGroup.GetLeader.GetFullNameNoFormatting]"
+				align = left|nobaseline
+				fontsize_min = 14
+				elide = right
+			}
+		}
+	}
+
+	type bpm_docket_button = widget {
+
+		datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_top').GetLaw]"
+
+		block "size" {
+			size = { 350 35 }
+		}
+
+		tooltipwidget = {
+			FancyTooltip_Law = {}
+		}
+
+		button = {
+			parentanchor = vcenter
+			using = default_button
+			onclick = "[InformationPanelBar.OpenPanelTab( 'politics', 'laws' )]"
+			using = shimmer
+
+			block "button_size" {
+				size = { 347 30 }
+			}
+			
+			# highlight when 60 days left
+			#highlight_tutorial = {
+			#	block "highlight_size" {
+			#		size = { 340 24 }
+			#	}
+#
+			#	block "highlight_visibility" {
+			#		visible = "[LessThanOrEqualTo_int32( Event.GetNumRemainingDays, '(int32)60')]"
+			#	}
+			#}
+		}
+		
+		hbox = {
+			spacing = 5
+
+			widget = { size = { 5 25 } }
+		
+			textbox = {
+				autoresize = yes
+				block "right_text_size" {
+					size = { 0 20 }
+				}
+
+				block "right_text" {
+					raw_text = "#B Next Up:#!"
+				}
+				
+				align = right|nobaseline
+				elide = right
+				using = regular_font
+				margin_right = 10
+			}
+
+			icon = {
+				block "icon_size" {
+					size = { 35 35 }
+				}
+
+				texture = "[Law.GetTexture]"
+			}
+			
+			textbox = {
+				layoutpolicy_horizontal = expanding
+
+				block "left_text_size" {
+					size = { 0 20 }
+				}
+
+				block "event_name" {
+					text = "[Law.GetName]"
+				}
+
+				align = left|nobaseline
+				fontsize_min = 14
+				elide = right
+			}
+
+			textbox = {
+				autoresize = yes
+
+				block "second_text_visibility" {
+					visible = no
+				}
+
+				block "left_text_size" {
+					size = { 0 20 }
+				}
+
+				block "second_text" {}
+
+				align = left|nobaseline
+				fontsize_min = 14
+				elide = right
+				margin = { 5 0 }
+			}
+
+			block "additional_widgets" {}
+		}
+	}
+
 	type enactment_button = button {
 
 		block "size" {
-			size = { 350 125 }
+			size = { 350 155 }
 		}
 		
-		onclick = "[InformationPanelBar.OpenPanelTab( 'politics', 'interest_groups' )]"
+		onclick = "[InformationPanelBar.OpenPanelTab( 'politics', 'enactment' )]"
 		using = default_button_primary
 		tooltip = "[GetPlayer.GetLawEnactmentProgressDesc]"
 
@@ -125,7 +276,7 @@ types ongoing_outliner_items {
 						}
 	
 						hbox = {
-							visible = "[GreaterThan_int32(GetPlayer.GetMaxLawEnactmentSetbacks, '(int32)0')]"
+							visible = "[And(GreaterThan_int32(GetPlayer.GetMaxLawEnactmentSetbacks, '(int32)0'), Not(EqualTo_int32(Law.GetEnactmentPhase, '(int32)2')))]"
 							layoutpolicy_horizontal = preferred
 							spacing = 0
 							margin_right = 10
@@ -280,21 +431,22 @@ types ongoing_outliner_items {
 				}
 			}
 
+			textbox = {
+				size = { 0 15 }
+				align = center|nobaseline
+				text = "bpm_vote_title"
+			}
+
 			hbox = {
 				tooltip = "bpm_law_voting_tooltip"
 				textbox = {
-					size = { 50 30 }
-					align = left|nobaseline
-					text = "bpm_law_enactment_outliner_vote_label"
-				}
-				textbox = {
-					size = { 30 30 }
+					size = { 30 10 }
 					text = "bpm_law_enactment_outliner_yea"
 					align = center|nobaseline
 				}
 				battle_progressbar = {
 					name = "bpm_law_voting"
-					size = { 200 10 }
+					size = { 270 10 }
 					blockoverride "values" {
 						value = "[GetPlayer.MakeScope.ScriptValue('bpm_country_yea_votes')]"
 						min = 0
@@ -307,11 +459,12 @@ types ongoing_outliner_items {
 					}
 				}
 				textbox = {
-					size = { 30 30 }
+					size = { 30 10 }
 					text = "bpm_law_enactment_outliner_nay"
 					align = center|nobaseline
 				}
 			}
+			widget = {size = {5 5}}
 		}
 	}
 

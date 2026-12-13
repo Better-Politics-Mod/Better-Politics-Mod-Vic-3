@@ -1,13 +1,72 @@
-@panel_width = 295
-@panel_width_minus_20 = 275
+@docket_list_width = 320
+@docket_list_height = 640
+@docket_item_width = 300
+@docket_list_text_width = 290
+@docket_details_text_width = 520
+
 types bpm_auto_law_types
 {
-    type bpm_auto_law_panel = vbox {
-        direction = vertical
-        using = entry_bg_fancy
-        layoutpolicy_vertical = expanding
-        
-        default_header_clean_faded = {
+	type bpm_enactment_view_tabs = hbox {
+		layoutpolicy_horizontal = expanding
+		margin_top = 10
+		spacing = 10
+
+		expand = {}
+		
+		law_effects_view_button = {
+			blockoverride "onclick" {
+				onclick = "[GetVariableSystem.Set('bpm_enactment_view', 'docket')]"
+			}
+			blockoverride "selected" {
+				visible = "[GetVariableSystem.HasValue('bpm_enactment_view', 'docket')]"
+			}
+			blockoverride "text" {
+				text = "THE_DOCKET"
+			}
+		}
+
+		law_effects_view_button = {
+			blockoverride "onclick" {
+				onclick = "[GetVariableSystem.Clear('bpm_enactment_view')]"
+			}
+			blockoverride "selected" {
+				visible = "[Not(GetVariableSystem.Exists('bpm_enactment_view'))]"
+			}
+			blockoverride "text" {
+				text = "BPM_ENACTMENT_VIEW_CURRENT"
+			}
+		}
+
+		expand = {}
+	}
+
+	type bpm_docket_view = hbox {
+		margin = { 10 10 }
+		spacing = 10
+
+		bpm_docket_list = {
+			layoutpolicy_vertical = expanding
+		}
+
+		bpm_docket_details = {
+			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').IsSet]"
+			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').GetScriptContainer]"
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = expanding
+		}
+
+		bpm_docket_law_card = {
+			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').IsSet]"
+			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').GetScriptContainer]"
+			layoutpolicy_vertical = expanding
+		}
+	}
+
+	### DOCKET LIST
+	type bpm_docket_list = vbox {
+		using = entry_bg_fancy
+
+		default_header_clean_faded = {
 			layoutpolicy_horizontal = expanding
 			size = { 0 44 }
 			blockoverride "text" {
@@ -15,103 +74,433 @@ types bpm_auto_law_types
 			}
 		}
 
-        scrollarea = {
-            layoutpolicy_horizontal = preferred
-            layoutpolicy_vertical = preferred
-            scrollbaralign_vertical = right
-            size = { @panel_width 300 }
+		textbox = {
+			visible = "[IsDataModelEmpty(GetPlayer.MakeScope.GetList('bpm_the_docket'))]"
+			autoresize = yes
+			multiline = yes
+			minimumsize = { @docket_list_text_width -1 }
+			maximumsize = { @docket_list_text_width -1 }
+			margin = { 10 10 }
+			default_format = "#weak"
+			text = "BPM_DOCKET_EMPTY"
+		}
 
-            scrollwidget = {
-                flowcontainer = {
-                    spacing = 5
-                    parentanchor = hcenter
-                    direction = vertical
-                    datamodel = "[Country.MakeScope.GetList('bpm_the_docket')]"
-                    item = {
-                        bpm_auto_panel_law_item = {}
-                    }
-                }
+		scrollarea = {
+			layoutpolicy_vertical = expanding
+			size = { @docket_list_width @docket_list_height }
+			scrollbaralign_vertical = right
+			scrollbarpolicy_horizontal = always_off
 
-            }
+			scrollwidget = {
+				flowcontainer = {
+					direction = vertical
+					spacing = 5
+					margin = { 5 5 }
+					datamodel = "[GetPlayer.MakeScope.GetList('bpm_the_docket')]"
+					item = {
+						bpm_docket_entry_item = {}
+					}
+				}
+			}
 
-            scrollbar_vertical = {
-                using = vertical_scrollbar
-            }
+			scrollbar_vertical = {
+				using = vertical_scrollbar
+			}
+		}
+	}
 
-            scrollbar_horizontal = {
-                using = horizontal_scrollbar
-            }
-        }
-    }
+	type bpm_docket_entry_item = widget {
+		size = { @docket_item_width 64 }
+		datacontext = "[Scope.GetScriptContainer]"
 
-    	### LAW ITEM WITH IMPOSE OPTION
-	type bpm_auto_panel_law_item = widget {
-		size = { @panel_width_minus_20 70 }
-		using = entry_bg_fancy
+		button = {
+			size = { 100% 100% }
+			using = default_button
+			onclick = "[GetScriptedGui('bpm_docket_select_entry').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('entry', ScriptContainer.MakeScope).End)]"
+		}
 
-        datacontext = "[Scope.GetLaw]"
+		icon = {
+			visible = "[GetScriptedGui('bpm_docket_select_entry').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('entry', ScriptContainer.MakeScope).End)]"
+			size = { 100% 100% }
+			using = highlighted_square_selection
+			alwaystransparent = yes
+		}
 
 		hbox = {
-			layoutpolicy_horizontal = expanding
-			spacing = 5
+			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
+			size = { 100% 100% }
 			margin = { 8 0 }
-		
+			spacing = 5
+
 			law_icon = {
 				size = { 40 40 }
-			}		
+			}
 
 			vbox = {
 				layoutpolicy_horizontal = expanding
-				layoutpolicy_vertical = expanding
 
-				expand = {}
-			
 				textbox = {
 					layoutpolicy_horizontal = expanding
+					size = { 0 20 }
 					align = nobaseline
-					minimumsize = { -1 20 }
 					using = fontsize_small
-					multiline = yes
+					default_format = "#weak"
+					elide = right
 					text = "[Law.GetGroup.GetNameNoFormatting]"
 				}
 
 				textbox = {
 					layoutpolicy_horizontal = expanding
-					minimumsize = { -1 20 }
+					size = { 0 20 }
 					align = nobaseline
-					fontsize_min = 10
-					multiline = yes
-					
+					elide = right
 					text = "[Law.GetNameNoFormatting]"
 				}
+			}
 
-				expand = {}
+			bpm_docket_edict_icon = {}
+
+			ig_button = {
+				datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
+				blockoverride "button_size" {
+					size = { 36 36 }
+				}
+			}
+		}
+	}
+
+	type bpm_docket_edict_icon = icon {
+		visible = "[ScriptContainer.MakeScope.Var('edict').IsSet]"
+		size = { 25 25 }
+		texture = "gfx/interface/icons/codification_icons/c1.dds"
+		tooltip = "BPM_DOCKET_EDICT_TT"
+	}
+
+	### DOCKET DETAILS
+	type bpm_docket_details = vbox {
+		using = entry_bg_fancy
+		spacing = 10
+		margin_top = 10
+		margin_bottom = 10
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			margin = { 10 0 }
+			spacing = 10
+
+			bpm_docket_sponsor_card = {
+				layoutpolicy_vertical = expanding
+			}
+
+			bpm_docket_vote_prediction = {
+				layoutpolicy_horizontal = expanding
+				layoutpolicy_vertical = expanding
 			}
 		}
 
-		block "law_highlighting" {}
+		bpm_docket_amendments_section = {}
 
-		icon = {
-			size = { 25 25 }
-			visible = "[GetScriptedGui('bpm_docket_is_edict').IsShown(GuiScope.SetRoot(Law.MakeScope).End)]"
-			texture = "gfx/interface/icons/codification_icons/c1.dds"
+		bpm_docket_stances_section = {}
+
+		expand = {}
+	}
+
+	type bpm_docket_section_header = default_header_clean_faded {
+		layoutpolicy_horizontal = expanding
+		size = { 0 38 }
+	}
+
+	### PROPOSED LAW
+	type bpm_docket_law_card = vbox {
+		using = entry_bg_fancy
+
+		vbox = {
+			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = fixed
+			margin_bottom = 10
+
+			hbox = {
+				layoutpolicy_horizontal = expanding
+				layoutpolicy_vertical = fixed
+				margin = { 15 10 }
+				spacing = 10
+
+				law_icon = {
+					size = { 100 100 }
+				}
+
+				vbox = {
+					layoutpolicy_horizontal = expanding
+
+					textbox = {
+						layoutpolicy_horizontal = expanding
+						size = { 0 25 }
+						align = left|nobaseline
+						elide = right
+						using = fontsize_large
+						default_format = "#weak"
+						text = "BPM_DOCKET_PROPOSED_LAW"
+					}
+
+					textbox = {
+						layoutpolicy_horizontal = expanding
+						size = { 0 40 }
+						align = left|nobaseline
+						elide = right
+						fontsize_min = 14
+						using = fontsize_mega
+						text = "LAW"
+					}
+
+					hbox = {
+						layoutpolicy_horizontal = expanding
+						spacing = 5
+
+						textbox = {
+							autoresize = yes
+							align = left|nobaseline
+							text = "BPM_DOCKET_SCORE"
+							tooltip = "BPM_DOCKET_SCORE_TT"
+						}
+
+						bpm_docket_edict_icon = {}
+
+						expand = {}
+					}
+				}
+			}
+
+			bpm_law_effects_section = {}
 		}
-		
-		### Number of impose options available shows in the corner of the button
+
+		expand = {}
+	}
+
+	type bpm_docket_sponsor_card = vbox {
+		datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
+		spacing = 4
+
 		textbox = {
-			parentanchor = top|right
-			position = { -5 0 }
+			autoresize = yes
+			align = nobaseline
+			default_format = "#header"
+			text = "BPM_DOCKET_SPONSOR_HEADER"
+			tooltip = "BPM_DOCKET_SPONSOR_TT"
+		}
+
+		character_portrait_medium_torso = {
+			datacontext = "[InterestGroup.GetLeader]"
+			blockoverride "show_hat" {}
+			blockoverride "highlight" {}
+		}
+
+		hbox = {
+			spacing = 4
+
+			ig_button = {
+				blockoverride "button_size" {
+					size = { 30 30 }
+				}
+			}
+
+			textbox = {
+				autoresize = yes
+				max_width = 120
+				align = nobaseline
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+		}
+
+		expand = {}
+	}
+
+	type bpm_docket_vote_prediction = vbox {
+		spacing = 6
+
+		bpm_docket_section_header = {
+			visible = "[Not(ScriptContainer.MakeScope.Var('edict').IsSet)]"
+			blockoverride "text" {
+				text = "BPM_DOCKET_PREDICTION_HEADER"
+			}
+		}
+
+		bpm_docket_section_header = {
+			visible = "[ScriptContainer.MakeScope.Var('edict').IsSet]"
+			tooltip = "BPM_DOCKET_COMPLIANCE_TT"
+			blockoverride "text" {
+				text = "BPM_DOCKET_COMPLIANCE_HEADER"
+			}
+		}
+
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 6
+
+			hbox = {
+				layoutpolicy_horizontal = expanding
+				spacing = 10
+
+				textbox = {
+					autoresize = yes
+					minimumsize = { 60 0 }
+					align = nobaseline|center
+					text = "BPM_DOCKET_YEA"
+				}
+
+				battle_progressbar = {
+					layoutpolicy_horizontal = expanding
+					size = { 300 25 }
+					blockoverride "values" {
+						value = "[ScriptContainer.MakeScope.Var('yea').GetValue]"
+						min = 0
+						max = 1
+					}
+					blockoverride "progress_icon" {}
+					blockoverride "inbetween_progress_and_frame" {
+						bpm_vote_threshold_marker = {
+							blockoverride "threshold_value" {
+								value = "[ScriptContainer.MakeScope.Var('threshold').GetValue]"
+							}
+						}
+					}
+				}
+
+				textbox = {
+					autoresize = yes
+					minimumsize = { 60 0 }
+					align = nobaseline|center
+					text = "BPM_DOCKET_NAY"
+				}
+			}
+
+			textbox = {
+				visible = "[GreaterThanOrEqualTo_CFixedPoint(ScriptContainer.MakeScope.Var('yea').GetValue, ScriptContainer.MakeScope.Var('threshold').GetValue)]"
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = center|nobaseline
+				text = "BPM_DOCKET_PROJECTED_PASS"
+			}
+
+			textbox = {
+				visible = "[LessThan_CFixedPoint(ScriptContainer.MakeScope.Var('yea').GetValue, ScriptContainer.MakeScope.Var('threshold').GetValue)]"
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = center|nobaseline
+				text = "BPM_DOCKET_PROJECTED_FAIL"
+			}
+
+			textbox = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = center|nobaseline
+				text = "BPM_DOCKET_POTENTIAL"
+				tooltip = "BPM_DOCKET_POTENTIAL_TT"
+			}
+		}
+
+		expand = {}
+	}
+
+	### AMENDMENTS
+	type bpm_docket_amendments_section = vbox {
+		layoutpolicy_horizontal = expanding
+		margin = { 10 0 }
+		spacing = 4
+
+		bpm_docket_section_header = {
+			tooltip = "BPM_DOCKET_AMENDMENTS_TT"
+			blockoverride "text" {
+				text = "BPM_DOCKET_AMENDMENTS_HEADER"
+			}
+		}
+
+		textbox = {
+			visible = "[IsDataModelEmpty(ScriptContainer.MakeScope.GetList('bpm_docket_amendments'))]"
+			autoresize = yes
+			multiline = yes
+			minimumsize = { @docket_details_text_width -1 }
+			maximumsize = { @docket_details_text_width -1 }
+			default_format = "#weak"
+			text = "BPM_DOCKET_NO_AMENDMENTS"
+		}
+
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 2
+			datamodel = "[ScriptContainer.MakeScope.GetList('bpm_docket_amendments')]"
+			item = {
+				bpm_docket_amendment_row = {}
+			}
+		}
+	}
+
+	type bpm_docket_amendment_row = hbox {
+		datacontext = "[Scope.GetScriptContainer]"
+		layoutpolicy_horizontal = expanding
+		margin = { 10 2 }
+		spacing = 8
+
+		background = {
+			using = entry_bg_simple
+		}
+
+		bpm_docket_ig_with_leader = {
+			datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
+		}
+
+		textbox = {
+			datacontext = "[ScriptContainer.MakeScope.Var('amendment_type').GetAmendmentType]"
+			layoutpolicy_horizontal = expanding
+			size = { 0 30 }
+			align = nobaseline
+			elide = right
+			text = "[AmendmentType.GetName]"
+			tooltipwidget = {
+				FancyTooltip_AmendmentType = {}
+			}
+		}
+
+		textbox = {
 			autoresize = yes
 			align = right|nobaseline
-			using = fontsize_small
+			text = "BPM_DOCKET_AMENDMENT_CHANCE"
+			tooltip = "BPM_DOCKET_AMENDMENT_CHANCE_TT"
+		}
+	}
 
-			block "impose_number_text" {
-				raw_text = "[Law.MakeScope.ScriptValue('bpm_law_docket_score')|+v1]"
+	### POSITIONS
+	type bpm_docket_stances_section = vbox {
+		layoutpolicy_horizontal = expanding
+		margin = { 10 0 }
+		spacing = 4
+
+		bpm_docket_section_header = {
+			blockoverride "text" {
+				text = "BPM_DOCKET_STANCES_HEADER"
 			}
-			background = {
-				using = default_background
-				margin = { 8 4 }
+		}
+
+		approval_info2 = {
+			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
+		}
+	}
+
+	### IG CHIPS
+	type bpm_docket_ig_with_leader = flowcontainer {
+		spacing = 2
+
+		ig_button = {
+			parentanchor = vcenter
+			blockoverride "button_size" {
+				size = { 32 32 }
 			}
+		}
+
+		character_portrait_small = {
+			parentanchor = vcenter
+			datacontext = "[InterestGroup.GetLeader]"
 		}
 	}
 }

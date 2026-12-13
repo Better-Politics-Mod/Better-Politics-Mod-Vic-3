@@ -6,12 +6,171 @@
 	}
 }
 
+# this = country
+bpm_refresh_docket_for_player = {
+	if = {
+		limit = { is_player = yes }
+		bpm_update_docket_outliner_gui = yes
+		bpm_update_docket_gui = yes
+	}
+}
+
+# this = country
 bpm_update_docket_gui = {
-	clear_variable_list = bpm_the_docket
+	bpm_clear_docket_gui = yes
 	ordered_law = {
 		limit = { bpm_law_is_docket_candidate = yes }
 		order_by = bpm_law_docket_score
-		prev = { add_to_variable_list = { name = bpm_the_docket target = prev } }
+		max = bpm_docket_max_entries
+		check_range_bounds = no
+		bpm_create_docket_entry = yes
+	}
+}
+
+# this = country
+bpm_clear_docket_gui = {
+	remove_variable = bpm_docket_selected_entry
+	every_in_list = {
+		variable = bpm_the_docket
+		destroy_container = yes
+	}
+	clear_variable_list = bpm_the_docket
+	clear_variable_list = bpm_docket_edict_laws
+}
+
+# this = law
+bpm_create_docket_entry = {
+	save_temporary_scope_as = law
+	owner = {
+		create_container = {
+			parent = this
+			save_scope_as = docket_entry
+		}
+		add_to_variable_list = { name = bpm_the_docket target = scope:docket_entry }
+		bpm_docket_entry_record_prediction = yes
+		bpm_docket_entry_record_sponsor = yes
+		if = {
+			limit = {
+				scope:law = { bpm_law_gets_enactment_amendments = yes }
+				scope:docket_entry = { NOT = { has_variable = edict } }
+			}
+			bpm_for_each_enactment_amendment = { action = docket_entry_record_amendment }
+		}
+		bpm_docket_entry_claim_selection = yes
+	}
+}
+
+# this = country, scope:law, scope:docket_entry
+bpm_docket_entry_record_prediction = {
+	scope:docket_entry = {
+		set_variable = { name = law value = scope:law }
+		set_variable = { name = score value = scope:law.bpm_law_docket_score }
+	}
+	if = {
+		limit = { scope:law = { bpm_law_executive_would_edict = yes } }
+		scope:docket_entry = { set_variable = edict }
+		add_to_variable_list = { name = bpm_docket_edict_laws target = scope:law }
+	}
+	scope:docket_entry = {
+		set_variable = { name = yea value = scope:law.owner.bpm_country_yea_votes }
+		set_variable = { name = nay value = scope:law.owner.bpm_country_nay_votes }
+		set_variable = { name = potential value = scope:law.owner.bpm_country_potential_support }
+		set_variable = { name = threshold value = scope:law.owner.bpm_law_enactment_vote_threshold }
+	}
+}
+
+# this = country, scope:law, scope:docket_entry
+bpm_docket_entry_record_sponsor = {
+	ordered_interest_group = {
+		limit = { bpm_ig_can_sponsor_law = yes }
+		order_by = bpm_ig_docket_sponsor_weight
+		position = 0
+		check_range_bounds = no
+		save_temporary_scope_as = docket_sponsor
+		scope:docket_entry = { set_variable = { name = sponsor value = scope:docket_sponsor } }
+	}
+}
+
+# this = country, scope:law, scope:docket_entry
+bpm_docket_entry_claim_selection = {
+	if = {
+		limit = {
+			OR = {
+				NOT = { has_variable = bpm_docket_selected_entry }
+				var:bpm_docket_selected_law ?= scope:law
+			}
+		}
+		set_variable = { name = bpm_docket_selected_entry value = scope:docket_entry }
+	}
+}
+
+# this = country, scope:law
+bpm_for_each_enactment_amendment = {
+	clear_variable_list = bpm_claimed_enactment_amendments
+	ordered_interest_group = {
+		limit = { bpm_ig_adds_enactment_amendment = yes }
+		order_by = bpm_ig_docket_sponsor_weight
+		max = bpm_docket_max_interest_groups
+		check_range_bounds = no
+		save_temporary_scope_as = amendment_ig
+		scope:law = {
+			ordered_possible_amendment_type = {
+				limit = { bpm_amendment_is_enactment_addable = yes }
+				order_by = bpm_amendment_ig_stance_value
+				position = 0
+				check_range_bounds = no
+				save_temporary_scope_as = enactment_amendment
+				scope:law.owner = {
+					add_to_variable_list = { name = bpm_claimed_enactment_amendments target = scope:enactment_amendment }
+				}
+				bpm_$action$ = yes
+			}
+		}
+	}
+	clear_variable_list = bpm_claimed_enactment_amendments
+}
+
+# scope:amendment_ig, scope:enactment_amendment, scope:docket_entry
+bpm_docket_entry_record_amendment = {
+	scope:docket_entry = {
+		create_container = {
+			parent = this
+			save_scope_as = docket_amendment
+		}
+		add_to_variable_list = { name = bpm_docket_amendments target = scope:docket_amendment }
+	}
+	scope:docket_amendment = {
+		set_variable = { name = amendment_type value = scope:enactment_amendment }
+		set_variable = { name = sponsor value = scope:amendment_ig }
+		set_variable = { name = chance value = scope:amendment_ig.bpm_ig_enactment_amendment_chance }
+	}
+}
+
+# scope:law, scope:amendment_ig, scope:enactment_amendment
+bpm_roll_enactment_amendment = {
+	random = {
+		chance = scope:amendment_ig.bpm_ig_enactment_amendment_chance
+		scope:law = {
+			add_amendment = {
+				type = scope:enactment_amendment
+				sponsor = scope:amendment_ig
+				cooldown = 120
+			}
+		}
+	}
+}
+
+# this = country
+bpm_add_enactment_amendments = {
+	if = {
+		limit = { enacting_any_law = yes }
+		currently_enacting_law = {
+			save_temporary_scope_as = law
+			if = {
+				limit = { bpm_law_gets_enactment_amendments = yes }
+				owner = { bpm_for_each_enactment_amendment = { action = roll_enactment_amendment } }
+			}
+		}
 	}
 }
 

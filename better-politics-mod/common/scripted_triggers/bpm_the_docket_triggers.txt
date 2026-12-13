@@ -1,0 +1,90 @@
+﻿# this = law
+bpm_law_is_special = {
+	type = { is_same_law_group_as = law_type:law_repeatable_special_none }
+}
+
+# this = ig, scope:law
+bpm_ig_votes_on_law = {
+	bpm_interest_group_is_activated = yes
+	bpm_ig_is_marginal = no
+	bpm_ig_can_vote_on_law = yes
+}
+
+# this = ig, scope:law
+bpm_ig_strongly_supports_law = {
+	trigger_if = {
+		limit = { scope:law = { bpm_law_is_special = yes } }
+		bpm_ig_law_support_total_value >= 2
+	}
+	trigger_else = {
+		law_enactment_stance = {
+			law = scope:law.type
+			value > approve
+		}
+	}
+}
+
+# this = ig, scope:law
+bpm_ig_can_sponsor_law = {
+	OR = {
+		AND = {
+			bpm_ig_votes_on_law = yes
+			bpm_ig_strongly_supports_law = yes
+			scope:law = { bpm_law_executive_would_edict = no }
+		}
+		AND = {
+			owner.var:bpm_ruling_ig ?= this
+			scope:law = { bpm_law_executive_would_edict = yes }
+		}
+	}
+}
+
+# this = law
+bpm_law_has_docket_sponsor = {
+	save_temporary_scope_as = law
+	owner = {
+		any_interest_group = { bpm_ig_can_sponsor_law = yes }
+	}
+}
+
+# this = law
+bpm_law_gets_enactment_amendments = {
+	bpm_law_is_special = no
+	bpm_law_is_edict = no
+	owner = { NOT = { has_variable = bpm_starting_edict } }
+}
+
+# this = ig, scope:law
+bpm_ig_adds_enactment_amendment = {
+	is_in_government = yes
+	bpm_ig_votes_on_law = yes
+	bpm_ig_strongly_supports_law = yes
+}
+
+# this = amendment_type, scope:law, scope:amendment_ig
+bpm_amendment_is_enactment_addable = {
+	save_temporary_scope_as = amendment_candidate
+	amendment_is_generic = no
+	bpm_amendment_banned_from_enactment = no
+	scope:law = {
+		NOT = { has_amendment = scope:amendment_candidate }
+		owner = {
+			NOT = {
+				is_target_in_variable_list = {
+					name = bpm_claimed_enactment_amendments
+					target = scope:amendment_candidate
+				}
+			}
+		}
+	}
+	scope:amendment_ig = { would_sponsor_amendment = scope:amendment_candidate }
+}
+
+# this = law
+bpm_law_is_docket_edict = {
+	save_temporary_scope_as = docket_edict_law
+	owner = {
+		NOT = { currently_enacting_law ?= scope:docket_edict_law }
+		is_target_in_variable_list = { name = bpm_docket_edict_laws target = scope:docket_edict_law }
+	}
+}

@@ -1,0 +1,137 @@
+﻿namespace = nomenklatura
+
+nomenklatura.1 = {
+	type = country_event
+
+	icon = "gfx/interface/icons/event_icons/event_revolutionary_flag.dds"
+
+	on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+
+	title = nomenklatura.1.t
+	desc = nomenklatura.1.d
+	flavor = nomenklatura.1.f
+
+	event_image = {
+		video = "ep2_intellectual_writer"
+	}
+
+	duration = 3
+
+	fire_only_once = yes
+
+	trigger = {
+		has_law_or_variant = law_type:law_council_republic
+		is_revolutionary = no
+		ig:ig_petty_bourgeoisie ?= {
+			is_insurrectionary = no
+		}
+		je:je_state_and_revolution ?= {
+			"scripted_bar_progress(je_state_and_revolution_political_bar)" <= 60
+		}
+		OR = {
+			political_strength_share = {
+				pop_type = bureaucrats
+				value > nomenklatura_pol_str_percent_target
+			}
+			ig:ig_petty_bourgeoisie ?= {
+				is_powerful = yes
+			}
+		}
+	}
+
+	immediate = {
+		generate_2_common_name = {
+			CULTURE_1 = primary_culture
+			CULTURE_2 = primary_culture
+		}
+		ordered_scope_character = {
+			limit = {
+				has_variable = fated_nomenklatura_leader
+			}
+			alternative_limit = {
+				OR = {
+					has_trait = master_bureaucrat
+					has_trait = experienced_political_operator
+					has_trait = expert_political_operator
+				}
+				OR = {
+					is_interest_group_type = ig_trade_unions
+					has_socialist_ideology = yes
+				}
+			}
+			alternative_limit = {
+				OR = {
+					is_interest_group_type = ig_trade_unions
+					has_socialist_ideology = yes
+				}
+			}
+			order_by = prominence
+			position = 0
+			save_scope_as = relevant_character_scope
+			set_temporary_event_immortality = { DURATION = 3 }
+		}
+		ig:ig_petty_bourgeoisie ?= {
+			save_scope_as = nomenklatura_scope
+		}
+	}
+
+	option = {
+		name = nomenklatura.1.a
+		ai_chance = {
+			base = 5
+		}
+	}
+
+	option = {
+		name = nomenklatura.1.b
+		default_option = yes
+		ai_chance = {
+			base = 5
+		}
+	}
+
+	after = {
+		set_variable = bpm_nomenklatura
+        bpm_rename_bureaucrats_ig = yes
+		if = {
+			limit = {
+				NOT = {
+					scope:relevant_character_scope ?= {
+						is_interest_group_type = ig_petty_bourgeoisie
+					}
+				}
+			}
+			scope:relevant_character_scope ?= {
+				set_interest_group = scope:nomenklatura_scope
+				custom_tooltip = {
+					text = leader_of_nomenklatura_tt
+					set_as_interest_group_leader = yes
+				}
+			}
+		}
+		every_scope_character = {
+			limit = {
+				OR = {
+					is_interest_group_type = ig_trade_unions
+					has_socialist_ideology = yes
+				}
+				OR = {
+					has_trait = master_bureaucrat
+					has_trait = experienced_political_operator
+					has_trait = expert_political_operator
+				}
+				NOT = {
+					scope:relevant_character_scope ?= this
+				}
+			}
+			random = {
+				chance = {
+					value = 50
+				}
+				set_interest_group = scope:nomenklatura_scope
+			}
+		}
+		recalculate_pop_ig_support = yes
+		clear_generated_names = yes
+	}
+}

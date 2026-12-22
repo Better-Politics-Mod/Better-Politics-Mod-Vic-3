@@ -1,6 +1,7 @@
 ﻿# this = law
 bpm_law_is_special = {
-	type = { is_same_law_group_as = law_type:law_repeatable_special_none }
+	type = { save_temporary_scope_as = lawtype }
+	scope:lawtype = { is_same_law_group_as = law_type:law_repeatable_special_none }
 }
 
 # this = ig, scope:law
@@ -8,6 +9,16 @@ bpm_ig_votes_on_law = {
 	bpm_interest_group_is_activated = yes
 	bpm_ig_is_marginal = no
 	bpm_ig_can_vote_on_law = yes
+}
+
+# this = ig, scope:law
+# Counts the voters of an edict if the executive would issue the law as one
+bpm_ig_would_vote_on_docket_law = {
+	trigger_if = {
+		limit = { scope:law = { bpm_law_executive_will_edict = yes } }
+		scope:law = { save_temporary_scope_as = eval_as_edict }
+	}
+	bpm_ig_votes_on_law = yes
 }
 
 # this = ig, scope:law
@@ -30,11 +41,33 @@ bpm_ig_can_sponsor_law = {
 		AND = {
 			bpm_ig_votes_on_law = yes
 			bpm_ig_strongly_supports_law = yes
-			scope:law = { bpm_law_executive_would_edict = no }
+			scope:law = { bpm_law_executive_will_edict = no }
 		}
 		AND = {
 			owner.var:bpm_ruling_ig ?= this
-			scope:law = { bpm_law_executive_would_edict = yes }
+			scope:law = { bpm_law_executive_will_edict = yes }
+		}
+	}
+}
+
+# this = ig, scope:law = law on the docket
+bpm_ig_is_docket_sponsor = {
+	trigger_if = {
+		limit = { scope:law = { bpm_law_executive_will_edict = yes } }
+		owner.var:bpm_ruling_ig ?= this
+	}
+	trigger_else = {
+		bpm_ig_votes_on_law = yes
+		bpm_ig_strongly_supports_law = yes
+		save_temporary_scope_as = docket_sponsor
+		owner = {
+			NOT = {
+				any_interest_group = {
+					bpm_ig_docket_sponsor_weight > scope:docket_sponsor.bpm_ig_docket_sponsor_weight
+					bpm_ig_votes_on_law = yes
+					bpm_ig_strongly_supports_law = yes
+				}
+			}
 		}
 	}
 }
@@ -50,8 +83,6 @@ bpm_law_has_docket_sponsor = {
 # this = law
 bpm_law_gets_enactment_amendments = {
 	bpm_law_is_special = no
-	bpm_law_is_edict = no
-	owner = { NOT = { has_variable = bpm_starting_edict } }
 }
 
 # this = ig, scope:law
@@ -61,30 +92,74 @@ bpm_ig_adds_enactment_amendment = {
 	bpm_ig_strongly_supports_law = yes
 }
 
-# this = amendment_type, scope:law, scope:amendment_ig
-bpm_amendment_is_enactment_addable = {
-	save_temporary_scope_as = amendment_candidate
-	amendment_is_generic = no
-	bpm_amendment_banned_from_enactment = no
-	scope:law = {
-		NOT = { has_amendment = scope:amendment_candidate }
-		owner = {
-			NOT = {
-				is_target_in_variable_list = {
-					name = bpm_claimed_enactment_amendments
-					target = scope:amendment_candidate
-				}
+# this = ig, scope:law, scope:amendment_type
+bpm_ig_is_enactment_amendment_sponsor = {
+	bpm_ig_adds_enactment_amendment = yes
+	would_sponsor_amendment = scope:amendment_type
+	save_temporary_scope_as = amendment_sponsor
+	owner = {
+		NOT = {
+			any_interest_group = {
+				ig_clout > scope:amendment_sponsor.ig_clout
+				bpm_ig_adds_enactment_amendment = yes
+				would_sponsor_amendment = scope:amendment_type
 			}
 		}
 	}
-	scope:amendment_ig = { would_sponsor_amendment = scope:amendment_candidate }
 }
 
-# this = law
-bpm_law_is_docket_edict = {
-	save_temporary_scope_as = docket_edict_law
-	owner = {
-		NOT = { currently_enacting_law ?= scope:docket_edict_law }
-		is_target_in_variable_list = { name = bpm_docket_edict_laws target = scope:docket_edict_law }
+# this = amendment_type, scope:law
+bpm_amendment_is_enactment_addable = {
+	save_temporary_scope_as = amendment_candidate
+	bpm_amendment_banned_from_enactment = no
+	scope:law = {
+		NOT = { has_amendment = scope:amendment_candidate }
+		any_possible_amendment_type = { this = scope:amendment_candidate }
+		owner = {
+			any_interest_group = {
+				bpm_ig_adds_enactment_amendment = yes
+				would_sponsor_amendment = scope:amendment_candidate
+			}
+		}
+	}
+}
+
+# this = amendment_type, scope:law
+bpm_amendment_will_be_added_on_enactment = {
+	scope:law = { bpm_law_gets_enactment_amendments = yes }
+	bpm_amendment_is_enactment_addable = yes
+	#bpm_amendment_enactment_weight >= bpm_enactment_amendment_min_weight
+	bpm_amendment_loses_to_rival = no
+}
+
+# this = amendment_type, scope:law
+# Of amendments that contradict each other, only the one with the most weight is added
+bpm_amendment_loses_to_rival = {
+	OR = {
+		bpm_amendment_loses_in_pair = { first = amendment_voting_age_18 second = amendment_voting_age_21 }
+		bpm_amendment_loses_in_pair = { first = amendment_voting_age_18 second = amendment_voting_age_25 }
+		bpm_amendment_loses_in_pair = { first = amendment_voting_age_21 second = amendment_voting_age_25 }
+		bpm_amendment_loses_in_pair = { first = amendment_provided_school_supplies second = amendment_unfunded_school_supplies }
+		bpm_amendment_loses_in_pair = { first = amendment_redemption_payments second = amendment_individual_redemption_payments }
+	}
+}
+
+# this = amendment_type, scope:law
+bpm_amendment_loses_in_pair = {
+	OR = {
+		AND = {
+			this = amendment_type:$first$
+			amendment_type:$second$ = {
+				bpm_amendment_is_enactment_addable = yes
+				bpm_amendment_enactment_weight > amendment_type:$first$.bpm_amendment_enactment_weight
+			}
+		}
+		AND = {
+			this = amendment_type:$second$
+			amendment_type:$first$ = {
+				bpm_amendment_is_enactment_addable = yes
+				bpm_amendment_enactment_weight >= amendment_type:$second$.bpm_amendment_enactment_weight
+			}
+		}
 	}
 }

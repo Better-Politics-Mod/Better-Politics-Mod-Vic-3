@@ -3,6 +3,8 @@
 @docket_item_width = 300
 @docket_list_text_width = 290
 @docket_details_text_width = 520
+@docket_list_update_rate = 16
+@docket_details_update_rate = 8
 
 types bpm_auto_law_types
 {
@@ -15,15 +17,17 @@ types bpm_auto_law_types
 		}
 
 		bpm_docket_details = {
-			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').IsSet]"
-			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').GetScriptContainer]"
+			max_update_rate = @docket_details_update_rate
+			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_law').IsSet]"
+			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_law').GetLaw]"
 			layoutpolicy_horizontal = expanding
 			layoutpolicy_vertical = expanding
 		}
 
 		bpm_docket_law_card = {
-			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').IsSet]"
-			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_entry').GetScriptContainer]"
+			max_update_rate = @docket_details_update_rate
+			visible = "[GetPlayer.MakeScope.Var('bpm_docket_selected_law').IsSet]"
+			datacontext = "[GetPlayer.MakeScope.Var('bpm_docket_selected_law').GetLaw]"
 			layoutpolicy_vertical = expanding
 		}
 	}
@@ -59,6 +63,7 @@ types bpm_auto_law_types
 
 			scrollwidget = {
 				flowcontainer = {
+					max_update_rate = 10
 					direction = vertical
 					spacing = 5
 					margin = { 5 5 }
@@ -77,23 +82,23 @@ types bpm_auto_law_types
 
 	type bpm_docket_entry_item = widget {
 		size = { @docket_item_width 64 }
-		datacontext = "[Scope.GetScriptContainer]"
+		datacontext = "[Scope.GetLaw]"
 
 		button = {
 			size = { 100% 100% }
 			using = default_button
-			onclick = "[GetScriptedGui('bpm_docket_select_entry').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('entry', ScriptContainer.MakeScope).End)]"
+			onclick = "[GetScriptedGui('bpm_docket_select_law').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)]"
 		}
 
 		icon = {
-			visible = "[GetScriptedGui('bpm_docket_select_entry').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('entry', ScriptContainer.MakeScope).End)]"
+			visible = "[GetScriptedGui('bpm_docket_select_law').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)]"
 			size = { 100% 100% }
 			using = highlighted_square_selection
 			alwaystransparent = yes
 		}
 
 		hbox = {
-			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
+			max_update_rate = @docket_list_update_rate
 			size = { 100% 100% }
 			margin = { 8 0 }
 			spacing = 5
@@ -124,22 +129,44 @@ types bpm_auto_law_types
 				}
 			}
 
+			bpm_docket_veto_projection = {
+				size = { 25 25 }
+				align = center|nobaseline
+				text = "BPM_DOCKET_VETO_ICON"
+				tooltip = "BPM_DOCKET_VETO_PROJECTION"
+			}
+
 			bpm_docket_edict_icon = {}
 
-			ig_button = {
-				datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
-				blockoverride "button_size" {
-					size = { 36 36 }
+			bpm_docket_sponsor_picker = {
+				item = {
+					ig_button = {
+						visible = "[GetScriptedGui('bpm_docket_ig_is_sponsor').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+						blockoverride "button_size" {
+							size = { 36 36 }
+						}
+					}
 				}
 			}
 		}
 	}
 
+	# The GUI can't look up the sponsor directly, so list every interest group and have the item hide all but the sponsor
+	type bpm_docket_sponsor_picker = flowcontainer {
+		ignoreinvisible = yes
+		datamodel = "[AccessPlayer.AccessAllInterestGroups]"
+	}
+
 	type bpm_docket_edict_icon = icon {
-		visible = "[ScriptContainer.MakeScope.Var('edict').IsSet]"
+		visible = "[GetScriptedGui('bpm_docket_law_is_edict').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)]"
 		size = { 25 25 }
 		texture = "gfx/interface/icons/codification_icons/c1.dds"
 		tooltip = "BPM_DOCKET_EDICT_TT"
+	}
+
+	# Edicts are issued by the executive, so they have no veto to project
+	type bpm_docket_veto_projection = textbox {
+		visible = "[And(GetScriptedGui('bpm_country_has_vetoer_gui').IsValid(GuiScope.SetRoot(GetPlayer.MakeScope).End), Not(GetScriptedGui('bpm_docket_law_is_edict').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)))]"
 	}
 
 	### DOCKET DETAILS
@@ -181,7 +208,6 @@ types bpm_auto_law_types
 		using = entry_bg_fancy
 
 		vbox = {
-			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
 			layoutpolicy_horizontal = expanding
 			layoutpolicy_vertical = fixed
 			margin_bottom = 10
@@ -244,7 +270,6 @@ types bpm_auto_law_types
 	}
 
 	type bpm_docket_sponsor_card = vbox {
-		datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
 		spacing = 4
 
 		textbox = {
@@ -255,22 +280,41 @@ types bpm_auto_law_types
 			tooltip = "BPM_DOCKET_SPONSOR_TT"
 		}
 
+		bpm_docket_sponsor_picker = {
+			item = {
+				bpm_docket_sponsor_portrait = {
+					visible = "[GetScriptedGui('bpm_docket_ig_is_sponsor').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+				}
+			}
+		}
+
+		expand = {}
+	}
+
+	type bpm_docket_sponsor_portrait = flowcontainer {
+		direction = vertical
+		spacing = 4
+
 		character_portrait_medium_torso = {
+			parentanchor = hcenter
 			datacontext = "[InterestGroup.GetLeader]"
 			blockoverride "show_hat" {}
 			blockoverride "highlight" {}
 		}
 
-		hbox = {
+		flowcontainer = {
+			parentanchor = hcenter
 			spacing = 4
 
 			ig_button = {
+				parentanchor = vcenter
 				blockoverride "button_size" {
 					size = { 30 30 }
 				}
 			}
 
 			textbox = {
+				parentanchor = vcenter
 				autoresize = yes
 				max_width = 120
 				align = nobaseline
@@ -278,22 +322,20 @@ types bpm_auto_law_types
 				text = "[InterestGroup.GetNameNoFormatting]"
 			}
 		}
-
-		expand = {}
 	}
 
 	type bpm_docket_vote_prediction = vbox {
 		spacing = 6
 
 		bpm_docket_section_header = {
-			visible = "[Not(ScriptContainer.MakeScope.Var('edict').IsSet)]"
+			visible = "[Not(GetScriptedGui('bpm_docket_law_is_edict').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End))]"
 			blockoverride "text" {
 				text = "BPM_DOCKET_PREDICTION_HEADER"
 			}
 		}
 
 		bpm_docket_section_header = {
-			visible = "[ScriptContainer.MakeScope.Var('edict').IsSet]"
+			visible = "[GetScriptedGui('bpm_docket_law_is_edict').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)]"
 			tooltip = "BPM_DOCKET_COMPLIANCE_TT"
 			blockoverride "text" {
 				text = "BPM_DOCKET_COMPLIANCE_HEADER"
@@ -319,7 +361,7 @@ types bpm_auto_law_types
 					layoutpolicy_horizontal = expanding
 					size = { 300 25 }
 					blockoverride "values" {
-						value = "[ScriptContainer.MakeScope.Var('yea').GetValue]"
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_yea_votes')]"
 						min = 0
 						max = 1
 					}
@@ -327,7 +369,7 @@ types bpm_auto_law_types
 					blockoverride "inbetween_progress_and_frame" {
 						bpm_vote_threshold_marker = {
 							blockoverride "threshold_value" {
-								value = "[ScriptContainer.MakeScope.Var('threshold').GetValue]"
+								value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_vote_threshold')]"
 							}
 						}
 					}
@@ -342,7 +384,7 @@ types bpm_auto_law_types
 			}
 
 			textbox = {
-				visible = "[GreaterThanOrEqualTo_CFixedPoint(ScriptContainer.MakeScope.Var('yea').GetValue, ScriptContainer.MakeScope.Var('threshold').GetValue)]"
+				visible = "[GetScriptedGui('bpm_docket_law_would_pass').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End)]"
 				layoutpolicy_horizontal = expanding
 				size = { 0 24 }
 				align = center|nobaseline
@@ -350,11 +392,18 @@ types bpm_auto_law_types
 			}
 
 			textbox = {
-				visible = "[LessThan_CFixedPoint(ScriptContainer.MakeScope.Var('yea').GetValue, ScriptContainer.MakeScope.Var('threshold').GetValue)]"
+				visible = "[Not(GetScriptedGui('bpm_docket_law_would_pass').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End))]"
 				layoutpolicy_horizontal = expanding
 				size = { 0 24 }
 				align = center|nobaseline
 				text = "BPM_DOCKET_PROJECTED_FAIL"
+			}
+
+			bpm_docket_veto_projection = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = center|nobaseline
+				text = "BPM_DOCKET_VETO_PROJECTION"
 			}
 
 			textbox = {
@@ -383,7 +432,7 @@ types bpm_auto_law_types
 		}
 
 		textbox = {
-			visible = "[IsDataModelEmpty(ScriptContainer.MakeScope.GetList('bpm_docket_amendments'))]"
+			visible = "[Not(GetScriptedGui('bpm_docket_law_gets_amendments').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End))]"
 			autoresize = yes
 			multiline = yes
 			minimumsize = { @docket_details_text_width -1 }
@@ -395,7 +444,7 @@ types bpm_auto_law_types
 		vbox = {
 			layoutpolicy_horizontal = expanding
 			spacing = 2
-			datamodel = "[ScriptContainer.MakeScope.GetList('bpm_docket_amendments')]"
+			datamodel = "[GetPlayer.MakeScope.GetList('bpm_docket_possible_amendments')]"
 			item = {
 				bpm_docket_amendment_row = {}
 			}
@@ -403,7 +452,8 @@ types bpm_auto_law_types
 	}
 
 	type bpm_docket_amendment_row = hbox {
-		datacontext = "[Scope.GetScriptContainer]"
+		datacontext = "[Scope.GetAmendmentType]"
+		visible = "[GetScriptedGui('bpm_docket_amendment_will_be_added').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).AddScope('amendment_type', AmendmentType.MakeScope).End)]"
 		layoutpolicy_horizontal = expanding
 		margin = { 10 2 }
 		spacing = 8
@@ -412,12 +462,15 @@ types bpm_auto_law_types
 			using = entry_bg_simple
 		}
 
-		bpm_docket_ig_with_leader = {
-			datacontext = "[ScriptContainer.MakeScope.Var('sponsor').GetInterestGroup]"
+		bpm_docket_sponsor_picker = {
+			item = {
+				bpm_docket_ig_with_leader = {
+					visible = "[GetScriptedGui('bpm_docket_ig_is_amendment_sponsor').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).AddScope('amendment_type', AmendmentType.MakeScope).End)]"
+				}
+			}
 		}
 
 		textbox = {
-			datacontext = "[ScriptContainer.MakeScope.Var('amendment_type').GetAmendmentType]"
 			layoutpolicy_horizontal = expanding
 			size = { 0 30 }
 			align = nobaseline
@@ -431,8 +484,8 @@ types bpm_auto_law_types
 		textbox = {
 			autoresize = yes
 			align = right|nobaseline
-			text = "BPM_DOCKET_AMENDMENT_CHANCE"
-			tooltip = "BPM_DOCKET_AMENDMENT_CHANCE_TT"
+			text = "BPM_DOCKET_AMENDMENT_WEIGHT"
+			tooltip = "BPM_DOCKET_AMENDMENT_WEIGHT_TT"
 		}
 	}
 
@@ -449,7 +502,66 @@ types bpm_auto_law_types
 		}
 
 		approval_info2 = {
-			datacontext = "[ScriptContainer.MakeScope.Var('law').GetLaw]"
+			blockoverride "strongly_supporting_alpha" {
+				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout'), '(CFixedPoint)0' ))]"
+			}
+			blockoverride "strongly_supporting_text" {
+				text = "BPM_DOCKET_STRONGLY_SUPPORTING"
+			}
+			blockoverride "strongly_supporting_value" {
+				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout')]"
+			}
+			blockoverride "strongly_supporting_ig_visible" {
+				visible = "[GetScriptedGui('bpm_docket_strongly_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			}
+			blockoverride "supporting_alpha" {
+				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout'), '(CFixedPoint)0' ))]"
+			}
+			blockoverride "supporting_text" {
+				text = "BPM_DOCKET_SUPPORTING"
+			}
+			blockoverride "supporting_value" {
+				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout')]"
+			}
+			blockoverride "supporting_ig_visible" {
+				visible = "[GetScriptedGui('bpm_docket_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			}
+			blockoverride "neutral_alpha" {
+				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout'), '(CFixedPoint)0' ))]"
+			}
+			blockoverride "neutral_text" {
+				text = "BPM_DOCKET_NEUTRAL"
+			}
+			blockoverride "neutral_value" {
+				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout')]"
+			}
+			blockoverride "neutral_ig_visible" {
+				visible = "[GetScriptedGui('bpm_docket_neutral_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			}
+			blockoverride "opposing_alpha" {
+				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout'), '(CFixedPoint)0' ))]"
+			}
+			blockoverride "opposing_text" {
+				text = "BPM_DOCKET_OPPOSING"
+			}
+			blockoverride "opposing_value" {
+				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout')]"
+			}
+			blockoverride "opposing_ig_visible" {
+				visible = "[GetScriptedGui('bpm_docket_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			}
+			blockoverride "strongly_opposing_alpha" {
+				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout'), '(CFixedPoint)0' ))]"
+			}
+			blockoverride "strongly_opposing_text" {
+				text = "BPM_DOCKET_STRONGLY_OPPOSING"
+			}
+			blockoverride "strongly_opposing_value" {
+				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout')]"
+			}
+			blockoverride "strongly_opposing_ig_visible" {
+				visible = "[GetScriptedGui('bpm_docket_strongly_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			}
 		}
 	}
 

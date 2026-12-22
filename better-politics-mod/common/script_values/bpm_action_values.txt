@@ -4,8 +4,16 @@ bpm_revcell_chance_counter = 1
 bpm_reach_adjacent_full_pop_share = 0.03
 bpm_revolution_candidate_gdp_share = 0.05
 bpm_revolution_candidate_population_share = 0.03
-bpm_revolt_weak_clout = 15
-bpm_revolt_weak_max_months = 24
+bpm_revolt_fizzle_leeway = 0.05
+bpm_revolt_weak_max_months = 6
+bpm_revolt_rejoin_months = 6
+bpm_lost_capital_organization = -50
+bpm_lost_capital_morale = -0.5
+bpm_revolution_in_danger_organization = 50
+bpm_revolution_in_danger_morale = 0.5
+bpm_illegitimate_threshold = 10
+bpm_illegitimate_max_months = 6
+bpm_ai_revolution_war_chance = 10
 bpm_reach_base = 50
 bpm_reach_own_cell_lvl1 = -0.15
 bpm_reach_own_cell_lvl2 = -0.25
@@ -135,6 +143,40 @@ bpm_action_cell_level = {
 			}
 		}
 		value = "scope:action.variable_map(bpm_revcells|scope:cell_level_sr)"
+	}
+}
+
+# this = country
+bpm_revolt_formation_threshold = {
+	value = modifier:country_bpm_revolt_formation_clout_add
+	min = 0
+}
+
+# this = country
+bpm_revolt_fizzle_threshold = {
+	value = bpm_revolt_formation_threshold
+	subtract = bpm_revolt_fizzle_leeway
+	min = 0
+}
+
+# this = country
+bpm_revolt_fizzle_threshold_gui = {
+	value = bpm_revolt_fizzle_threshold
+	if = {
+		limit = { bpm_is_rival_government = yes }
+		value = overlord.bpm_revolt_fizzle_threshold
+	}
+}
+
+# this = ig
+# scope:ig = this
+bpm_revolt_formation_clout = {
+	value = ig_clout
+	owner = {
+		every_interest_group = {
+			limit = { bpm_ig_would_follow_founder = yes }
+			add = ig_clout
+		}
 	}
 }
 
@@ -928,6 +970,16 @@ bpm_reach_part_legitimacy = {
 
 # this = state
 # scope:action
+bpm_reach_signed_legitimacy = {
+	value = bpm_reach_part_legitimacy
+	if = {
+		limit = { bpm_state_held_by_action_rival = 0 }
+		multiply = -1
+	}
+}
+
+# this = state
+# scope:action
 bpm_state_reach = {
 	value = 0
 	add = {
@@ -1169,5 +1221,48 @@ bpm_state_revolt_population_share = {
 		}
 		value = state_population
 		divide = scope:candidate_country.bpm_revolt_country_population
+	}
+}
+
+# this = country
+bpm_illegitimate_months_left = {
+	value = 0
+	if = {
+		limit = { has_variable = bpm_illegitimate_months }
+		add = bpm_illegitimate_max_months
+		subtract = var:bpm_illegitimate_months
+		min = 1
+	}
+}
+
+# this = country
+bpm_selected_rival_illegitimate_months_left = {
+	value = 0
+	if = {
+		limit = {
+			has_variable = bpm_revolt_selected_action
+			var:bpm_revolt_selected_action ?= {
+				exists = var:bpm_rival_government
+			}
+		}
+		var:bpm_revolt_selected_action.var:bpm_rival_government = {
+			add = bpm_illegitimate_months_left
+		}
+	}
+}
+
+# this = country
+bpm_selected_revolt_weak_months_left = {
+	value = 0
+	if = {
+		limit = {
+			has_variable = bpm_revolt_selected_action
+			var:bpm_revolt_selected_action ?= {
+				has_variable = bpm_revolt_weak_months
+			}
+		}
+		add = bpm_revolt_weak_max_months
+		subtract = var:bpm_revolt_selected_action.var:bpm_revolt_weak_months
+		min = 1
 	}
 }

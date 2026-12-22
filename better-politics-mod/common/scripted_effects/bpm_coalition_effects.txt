@@ -20,6 +20,7 @@
 bpm_coalition_and_actions = {
 	save_scope_as = country
 	# == Coalition and Actions
+	bpm_expel_from_revolts = yes
 	# First each IG should decide on a strategy & an action
 	every_activated_interest_group = {
 		save_scope_as = ig
@@ -33,6 +34,75 @@ bpm_coalition_and_actions = {
 	clear_saved_scope = country
 }
 
+# this = country
+bpm_expel_from_revolts = {
+	every_interest_group = {
+		limit = {
+			bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt }
+			save_temporary_scope_as = ig
+			bpm_can_join_revolt = no
+		}
+		bpm_ig_leave_all_actions = yes
+		remove_modifier = bpm_conciliatory
+		add_modifier = {
+			name = bpm_conciliatory
+			years = 5
+			is_decaying = yes
+		}
+	}
+}
+
+# this = ig
+bpm_ig_leave_all_actions = {
+	save_temporary_scope_as = leaving_ig
+	owner = {
+		every_in_list = {
+			variable = bpm_active_actions
+			limit = {
+				is_target_in_variable_list = {
+					name = bpm_actively_involved
+					target = scope:leaving_ig
+				}
+			}
+			remove_list_variable = {
+				name = bpm_actively_involved
+				target = scope:leaving_ig
+			}
+		}
+	}
+	if = {
+		limit = { has_variable = bpm_action }
+		remove_variable = bpm_action
+	}
+}
+
+# this = ig
+bpm_ig_enter_action = {
+	save_temporary_scope_as = entering_ig
+	$ACTION$ = {
+		add_to_variable_list = {
+			name = bpm_actively_involved
+			target = scope:entering_ig
+		}
+	}
+	set_variable = {
+		name = bpm_action
+		value = $ACTION$
+	}
+}
+
+# scope:ig = founder
+# scope:created_action
+bpm_ig_rally_followers = {
+	scope:ig.owner = {
+		every_interest_group = {
+			limit = { bpm_ig_would_follow_founder = yes }
+			bpm_ig_leave_all_actions = yes
+			bpm_ig_enter_action = { ACTION = scope:created_action }
+		}
+	}
+}
+
 # scope:country
 # deletes actions with no actively involved IG
 # and removes the action variable from IGs whose action no longer exists
@@ -41,6 +111,7 @@ bpm_purge_actions = {
 		variable = bpm_active_actions
 		save_scope_as = action
 		bpm_delete_action_if_needed = yes
+		scope:action ?= { bpm_update_revolt_leading_ig = yes }
 		clear_saved_scope = action
 	}
 
@@ -100,6 +171,7 @@ bpm_ig_find_preferred_action_type = {
 	ordered_in_global_list = {
 		limit = {
 			bpm_ig_action_attraction > 0
+			bpm_ig_can_take_action = yes
 		}
 		variable = bpm_coalition_actions
 		position = 0
@@ -115,21 +187,7 @@ bpm_ig_leave_actions_if_no_preference = {
 		limit = {
 			NOT = { exists = scope:selected_action_type }
 		}
-		scope:country = {
-			every_in_list = {
-				variable = bpm_active_actions
-				limit = {
-					is_target_in_variable_list = {
-						name = bpm_actively_involved
-						target = scope:ig
-					}
-				}
-				remove_list_variable = {
-					name = bpm_actively_involved
-					target = scope:ig
-				}
-			}
-		}
+		scope:ig = { bpm_ig_leave_all_actions = yes }
 	}
 }
 
@@ -275,10 +333,6 @@ bpm_ig_create_selected_action = {
 	}
 
 	scope:created_action = {
-		add_to_variable_list = {
-			name = bpm_actively_involved
-			target = scope:ig
-		}
 		set_variable = {
 			name = bpm_action_type
 			value = scope:selected_action_type
@@ -288,12 +342,16 @@ bpm_ig_create_selected_action = {
 			value = scope:ig
 		}
 	}
-	
+
+	if = {
+		limit = { scope:selected_action_type = flag:bpm_action_revolt }
+		bpm_ig_rally_followers = yes
+	}
 	scope:ig = {
-		set_variable = {
-			name = bpm_action
-			value = scope:created_action
-		}
+		bpm_ig_enter_action = { ACTION = scope:created_action }
+	}
+	scope:created_action = {
+		bpm_update_revolt_leading_ig = yes
 	}
 
 	scope:country = {
@@ -328,17 +386,11 @@ bpm_ig_create_selected_action = {
 # scope:ig, scope:chosen_action
 # saves scope:current_action
 bpm_ig_join_chosen_action = {
-	scope:chosen_action = {
-		add_to_variable_list = {
-			name = bpm_actively_involved
-			target = scope:ig
-		}
-	}
 	scope:ig = {
-		set_variable = {
-			name = bpm_action
-			value = scope:chosen_action
-		}
+		bpm_ig_enter_action = { ACTION = scope:chosen_action }
+	}
+	scope:chosen_action = {
+		bpm_update_revolt_leading_ig = yes
 	}
 
 	scope:chosen_action = {
@@ -392,6 +444,8 @@ bpm_actions_weekly = {
 bpm_actions_monthly = {
 	save_scope_as = country
 
+	bpm_update_government_illegitimate_months = yes
+
 	every_in_list = {
 		variable = bpm_active_actions
 		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
@@ -399,6 +453,8 @@ bpm_actions_monthly = {
 		bpm_action_revolt_monthly = yes
 		clear_saved_scope = action
 	}
+
+	bpm_government_collapse_check = yes
 
 	clear_saved_scope = country
 }
@@ -414,6 +470,7 @@ bpm_do_action = {
 			limit = {
 				scope:action.var:bpm_action_type ?= flag:bpm_action_revolt
 			}
+			scope:action = { bpm_update_revolt_leading_ig = yes }
 			bpm_action_revolt_do = yes
 		}
 	}
@@ -447,9 +504,32 @@ bpm_destroy_action = {
 		limit = {
 			scope:action.var:bpm_action_type ?= flag:bpm_action_revolt
 		}
+		scope:action = {
+			every_in_list = {
+				variable = bpm_actively_involved
+				bpm_remove_revolution_setbacks = yes
+				add_modifier = {
+					name = bpm_recently_failed_revolt
+					years = 5
+					is_decaying = yes
+				}
+				set_variable = {
+					name = bpm_recently_revolted
+					months = bpm_revolt_rejoin_months
+				}
+				set_variable = bpm_awaiting_deradicalization
+			}
+		}
+		scope:country = { bpm_expel_from_revolts = yes }
 		bpm_rival_government_falls = yes
 		bpm_clear_revolt_stuff = yes
 	}
+	bpm_remove_action = yes
+}
+
+# scope:country
+# scope:action
+bpm_remove_action = {
 	scope:country = {
 		remove_list_variable = {
 			name = bpm_active_actions
@@ -458,6 +538,10 @@ bpm_destroy_action = {
 	}
 	scope:action = {
 		destroy_container = yes
+	}
+	if = {
+		limit = { scope:country = { is_player = yes } }
+		scope:country = { bpm_update_reach_lists = yes }
 	}
 }
 

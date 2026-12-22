@@ -313,3 +313,176 @@ bpm_state_held_by_selected_rival_government = {
 	exists = scope:action.var:bpm_rival_government
 	owner = scope:action.var:bpm_rival_government
 }
+
+# this = ig
+bpm_ig_in_revolt_with_cells = {
+	save_temporary_scope_as = revolt_with_cells_ig
+	owner = {
+		any_in_list = {
+			variable = bpm_active_actions
+			var:bpm_action_type ?= flag:bpm_action_revolt
+			is_target_in_variable_list = {
+				name = bpm_actively_involved
+				target = scope:revolt_with_cells_ig
+			}
+			bpm_number_of_states_with_cells > 0
+		}
+	}
+}
+
+# this = country
+# scope:action
+bpm_country_has_revcell_candidate = {
+	any_scope_state = {
+		turmoil >= 0.25
+		bpm_state_reach_category >= 3
+	}
+}
+
+# scope:country
+# scope:action
+bpm_revolt_has_withered = {
+	scope:action = {
+		has_variable = bpm_revolt_had_cells
+		bpm_number_of_states_with_cells = 0
+	}
+	scope:country = {
+		bpm_country_has_revcell_candidate = no
+		NOT = {
+			any_direct_subject = {
+				bpm_is_rival_government = yes
+				bpm_country_has_revcell_candidate = yes
+			}
+		}
+	}
+}
+
+# this = country
+bpm_has_been_illegitimate_too_long = {
+	has_variable = bpm_illegitimate_months
+	var:bpm_illegitimate_months >= bpm_illegitimate_max_months
+}
+
+# this = action
+# scope:country
+bpm_action_has_strongest_rival_government = {
+	exists = var:bpm_rival_government
+	var:bpm_rival_government = {
+		bpm_is_rival_government_of = { COUNTRY = scope:country }
+		save_temporary_scope_as = candidate_rival
+	}
+	scope:country = {
+		NOT = {
+			any_in_list = {
+				variable = bpm_active_actions
+				exists = var:bpm_rival_government
+				var:bpm_rival_government = {
+					NOT = { this = scope:candidate_rival }
+					bpm_is_rival_government_of = { COUNTRY = scope:country }
+					OR = {
+						legitimacy > scope:candidate_rival.legitimacy
+						AND = {
+							legitimacy = scope:candidate_rival.legitimacy
+							OR = {
+								prestige > scope:candidate_rival.prestige
+								AND = {
+									prestige = scope:candidate_rival.prestige
+									gdp > scope:candidate_rival.gdp
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+# this = country
+bpm_not_fighting = {
+	NOR = {
+		is_diplomatic_play_enemy_of = $COUNTRY$
+		has_war_with = $COUNTRY$
+	}
+}
+
+# this = ig
+bpm_ig_leads_socialist_revolt = {
+	bpm_ig_is_labor = yes
+}
+
+# this = ig
+bpm_ig_leads_reactionary_revolt = {
+	bpm_ig_leads_socialist_revolt = no
+	OR = {
+		bpm_ig_is_pro_slavery = yes
+		bpm_ig_is_pro_serfdom = yes
+		AND = {
+			bpm_ig_is_liberal = no
+			OR = {
+				bpm_ig_is_right_wing = yes
+				bpm_ig_is_monarchist = yes
+			}
+		}
+	}
+}
+
+# this = ig
+bpm_ig_leads_liberal_revolt = {
+	bpm_ig_leads_socialist_revolt = no
+	bpm_ig_leads_reactionary_revolt = no
+}
+
+# this = state
+# scope:action
+bpm_revolt_can_take_state = {
+	OR = {
+		AND = {
+			exists = scope:action.var:bpm_rival_government
+			scope:action.var:bpm_rival_government = { save_temporary_scope_as = rival_government }
+			bpm_state_can_join_rival_government = yes
+		}
+		AND = {
+			NOT = { exists = scope:action.var:bpm_rival_government }
+			bpm_state_is_revolution_candidate = yes
+		}
+	}
+}
+
+# this = country
+bpm_capital_fall_ends_government = {
+	OR = {
+		NOT = {
+			any_scope_state = { is_capital = no }
+		}
+		AND = {
+			OR = {
+				has_law_or_variant = law_type:law_unitary
+				has_law_or_variant = law_type:law_devolved
+			}
+			bpm_country_has_patchwork_governance = no
+		}
+	}
+}
+
+# this = country
+bpm_capital_fall_starts_war = {
+	bpm_capital_fall_ends_government = no
+	NOT = { has_law_or_variant = law_type:law_confederated }
+	OR = {
+		has_law_or_variant = law_type:law_federated
+		bpm_country_has_patchwork_governance = yes
+	}
+}
+
+# this = country
+bpm_is_facing_rival_government = {
+	save_temporary_scope_as = facing_country
+	$RIVAL$ = { save_temporary_scope_as = facing_rival }
+	scope:facing_country = {
+		any_in_list = {
+			variable = bpm_active_actions
+			var:bpm_rival_government ?= scope:facing_rival
+		}
+	}
+}

@@ -1,7 +1,70 @@
-﻿bpm_can_revolt_ig = {
-	NOR = {
-		has_modifier = bpm_adapting_to_new_regime
-		has_modifier = bpm_recently_failed_revolt
+﻿# this = ig
+bpm_ig_is_eligible_for_revolt = {
+	bpm_interest_group_is_activated = yes
+	custom_tooltip = {
+		text = bpm_can_join_revolt_angry_tt
+		ig_approval <= angry
+	}
+	custom_tooltip = {
+		text = bpm_can_join_revolt_government_tt
+		is_in_government = no
+	}
+	custom_tooltip = {
+		text = bpm_can_join_revolt_institution_tt
+		bpm_ig_is_state_institutional = no
+	}
+	custom_tooltip = {
+		text = bpm_can_join_revolt_recent_tt
+		NOR = {
+			has_modifier = bpm_adapting_to_new_regime
+			has_variable = bpm_awaiting_power
+			has_variable = bpm_recently_revolted
+		}
+	}
+	custom_tooltip = {
+		text = bpm_can_join_revolt_turmoil_tt
+		OR = {
+			owner = { bpm_can_revolt_country = yes }
+			bpm_ig_in_revolt_with_cells = yes
+		}
+	}
+}
+
+# this = ig
+# scope:ig = this
+bpm_can_join_revolt = {
+	bpm_ig_is_eligible_for_revolt = yes
+	custom_tooltip = {
+		text = bpm_can_join_revolt_clout_tt
+		OR = {
+			bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt }
+			owner = {
+				any_in_list = {
+					variable = bpm_active_actions
+					bpm_ig_willing_to_join_action = yes
+				}
+			}
+			bpm_revolt_formation_clout >= owner.bpm_revolt_formation_threshold
+		}
+	}
+}
+
+# this = ig
+# scope:ig = founder
+bpm_ig_would_follow_founder = {
+	NOT = { this = scope:ig }
+	ig_clout <= scope:ig.ig_clout
+	bpm_ig_is_eligible_for_revolt = yes
+	NOT = { bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt } }
+	bpm_inter_ig_approval >= scope:ig.bpm_revolt_founding_required_approval
+}
+
+# this = flag
+# scope:ig
+bpm_ig_can_take_action = {
+	OR = {
+		NOT = { this = flag:bpm_action_revolt }
+		scope:ig = { bpm_can_join_revolt = yes }
 	}
 }
 
@@ -25,22 +88,10 @@ bpm_ig_is_friendly = {
 # this = action
 # scope:ig
 bpm_ig_willing_to_join_action = {
-	save_temporary_scope_value_as = {
-		name = bpm_friendly_clout
-		value = bpm_friendly_action_clout
-	}
-	OR = {
-		AND = {
-			scope:bpm_friendly_clout > 0.25
-			OR = {
-				scope:bpm_friendly_clout > 0.5
-				bpm_hostile_action_clout < 0.01
-			}
-		}
-		AND = {
-			var:bpm_action_type ?= flag:bpm_action_revolt
-			bpm_revolt_join_margin > 0
-		}
+	var:bpm_action_type ?= flag:bpm_action_revolt
+	save_temporary_scope_as = joinable_revolt
+	var:bpm_revolt_leading_ig ?= {
+		bpm_inter_ig_approval >= scope:joinable_revolt.bpm_revolt_join_required_approval
 	}
 }
 

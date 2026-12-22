@@ -3,8 +3,25 @@
 # scope:country
 # scope:action
 bpm_action_revolt_do = {
-	scope:country = {
-		bpm_revolt_triumphant_check = yes
+	if = {
+		limit = {
+			scope:action = {
+				NOT = { has_variable = bpm_revolt_had_cells }
+				bpm_number_of_states_with_cells > 0
+			}
+		}
+		scope:action = {
+			set_variable = bpm_revolt_had_cells
+		}
+	}
+	if = {
+		limit = { bpm_revolt_has_withered = yes }
+		bpm_revolt_fails = { CAUSE = withered }
+	}
+	else = {
+		scope:country = {
+			bpm_revolt_triumphant_check = yes
+		}
 	}
 }
 
@@ -12,8 +29,383 @@ bpm_action_revolt_do = {
 # scope:action
 bpm_action_revolt_monthly = {
 	bpm_revolt_update_weak_months = yes
+	if = {
+		limit = {
+			scope:action = {
+				has_variable = bpm_revolt_weak_months
+				var:bpm_revolt_weak_months >= bpm_revolt_weak_max_months
+			}
+		}
+		bpm_revolt_fails = { CAUSE = feeble }
+	}
+	else = {
+		bpm_action_revolt_monthly_progress = yes
+	}
+}
+
+# scope:country
+# scope:action
+bpm_action_revolt_monthly_progress = {
 	scope:country = {
 		bpm_shrink_or_grow_in_states = yes
+	}
+	if = {
+		limit = {
+			scope:action.var:bpm_rival_government ?= {
+				is_country_alive = yes
+			}
+		}
+		scope:action.var:bpm_rival_government = {
+			save_scope_as = rival_government
+			bpm_update_illegitimate_months = yes
+		}
+		if = {
+			limit = { scope:rival_government = { bpm_has_been_illegitimate_too_long = yes } }
+			bpm_revolt_fails = { CAUSE = illegitimate }
+		}
+		else = {
+			bpm_ai_consider_revolution_war = yes
+		}
+		clear_saved_scope = rival_government
+	}
+}
+
+# this = country
+bpm_update_illegitimate_months = {
+	if = {
+		limit = { legitimacy < bpm_illegitimate_threshold }
+		if = {
+			limit = { has_variable = bpm_illegitimate_months }
+			change_variable = {
+				name = bpm_illegitimate_months
+				add = 1
+			}
+		}
+		else = {
+			set_variable = {
+				name = bpm_illegitimate_months
+				value = 1
+			}
+		}
+	}
+	else_if = {
+		limit = { has_variable = bpm_illegitimate_months }
+		remove_variable = bpm_illegitimate_months
+	}
+}
+
+# this = country
+bpm_update_government_illegitimate_months = {
+	if = {
+		limit = { bpm_has_rival_government_revolt = yes }
+		bpm_update_illegitimate_months = yes
+	}
+	else_if = {
+		limit = { has_variable = bpm_illegitimate_months }
+		remove_variable = bpm_illegitimate_months
+	}
+}
+
+# this = country
+# scope:country
+bpm_government_collapse_check = {
+	if = {
+		limit = { bpm_has_been_illegitimate_too_long = yes }
+		random_in_list = {
+			variable = bpm_active_actions
+			limit = { bpm_action_has_strongest_rival_government = yes }
+			save_scope_as = action
+		}
+		if = {
+			limit = { exists = scope:action }
+			bpm_revolt_succeeds = { CAUSE = illegitimate }
+			clear_saved_scope = action
+		}
+	}
+}
+
+# scope:country
+# scope:rival_government
+bpm_ai_consider_revolution_war = {
+	if = {
+		limit = {
+			scope:country = {
+				is_player = no
+				is_at_war = no
+				bpm_not_fighting = { COUNTRY = scope:rival_government }
+				army_power_projection > scope:rival_government.army_power_projection
+			}
+		}
+		random = {
+			chance = bpm_ai_revolution_war_chance
+			scope:country = {
+				create_diplomatic_play = {
+					target_country = scope:rival_government
+					type = bpm_dp_revolution
+				}
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			scope:rival_government = {
+				is_player = no
+				is_at_war = no
+				bpm_not_fighting = { COUNTRY = scope:country }
+				army_power_projection > scope:country.army_power_projection
+			}
+		}
+		random = {
+			chance = bpm_ai_revolution_war_chance
+			scope:rival_government = {
+				create_diplomatic_play = {
+					target_country = scope:country
+					type = bpm_dp_revolution
+				}
+			}
+		}
+	}
+}
+
+bpm_save_conquest_scopes = {
+	$COUNTRY$ = { save_scope_as = country }
+	$RIVAL$ = { save_scope_as = conquest_rival }
+	scope:country = {
+		random_in_list = {
+			variable = bpm_active_actions
+			limit = { var:bpm_rival_government ?= scope:conquest_rival }
+			save_scope_as = action
+		}
+	}
+}
+
+bpm_rival_government_conquered = {
+	bpm_save_conquest_scopes = { COUNTRY = $COUNTRY$ RIVAL = $RIVAL$ }
+	if = {
+		limit = { exists = scope:action }
+		bpm_revolt_fails = { CAUSE = conquered }
+	}
+}
+
+bpm_rival_government_conquers = {
+	bpm_save_conquest_scopes = { COUNTRY = $COUNTRY$ RIVAL = $RIVAL$ }
+	if = {
+		limit = { exists = scope:action }
+		bpm_revolt_succeeds = { CAUSE = conquered }
+	}
+}
+
+# scope:country
+# scope:action
+bpm_revolt_fails = {
+	if = {
+		limit = {
+			scope:action.var:bpm_rival_government ?= {
+				bpm_is_rival_government_of = { COUNTRY = scope:country }
+			}
+		}
+		scope:action.var:bpm_rival_government = {
+			set_variable = {
+				name = bpm_revolt_end_cause
+				value = flag:$CAUSE$
+			}
+		}
+	}
+	else_if = {
+		limit = { scope:country = { is_player = yes } }
+		scope:action.var:bpm_revolt_leading_ig ?= { save_scope_as = failed_revolt_leading_ig }
+		scope:country = { post_notification = bpm_revolt_fizzled_out }
+	}
+	bpm_destroy_action = yes
+}
+
+# scope:country
+# scope:action
+bpm_revolt_succeeds = {
+	clear_saved_scope = victorious_rival_government
+	if = {
+		limit = {
+			scope:action.var:bpm_rival_government ?= {
+				bpm_is_rival_government_of = { COUNTRY = scope:country }
+			}
+		}
+		scope:action.var:bpm_rival_government = {
+			save_scope_as = victorious_rival_government
+			if = {
+				limit = { is_player = yes }
+				play_as = scope:country
+			}
+		}
+	}
+	scope:country = {
+		if = {
+			limit = { has_variable = bpm_illegitimate_months }
+			remove_variable = bpm_illegitimate_months
+		}
+		if = {
+			limit = { has_variable = bpm_conciliatory_revolution }
+			remove_variable = bpm_conciliatory_revolution
+		}
+		set_variable = {
+			name = bpm_revolution_victory_cause
+			value = flag:$CAUSE$
+		}
+		clear_variable_list = bpm_civil_war_revolutionary_ig
+	}
+	scope:action = {
+		every_in_list = {
+			variable = bpm_actively_involved
+			set_variable = {
+				name = bpm_awaiting_power
+				months = 7
+			}
+			scope:country = {
+				add_to_variable_list = {
+					name = bpm_civil_war_revolutionary_ig
+					target = prev
+				}
+			}
+		}
+	}
+	bpm_remove_action = yes
+	scope:country = {
+		if = {
+			limit = { var:bpm_revolution_victory_cause = flag:capital }
+			trigger_event = { id = bpm_revolution_results.103 popup = yes }
+		}
+		else = {
+			trigger_event = { id = bpm_revolution_results.102 popup = yes }
+		}
+	}
+}
+
+# this = country
+bpm_annex_fallen_rival_government = {
+	if = {
+		limit = {
+			scope:fallen_rival_government ?= { is_country_alive = yes }
+		}
+		if = {
+			limit = {
+				scope:fallen_rival_government = { has_variable = bpm_revolt_end_cause }
+			}
+			custom_tooltip = bpm_revolution_results.100.tt
+		}
+		annex_with_incorporation = scope:fallen_rival_government
+	}
+	hidden_effect = {
+		bpm_unswap_returned_states = yes
+		bpm_deradicalize_failed_revolt = yes
+	}
+}
+
+# this = country
+bpm_deradicalize_failed_revolt = {
+	every_interest_group = {
+		limit = { has_variable = bpm_awaiting_deradicalization }
+		remove_variable = bpm_awaiting_deradicalization
+		owner = {
+			add_radicals = {
+				interest_group = prev
+				value = -0.5
+			}
+		}
+	}
+}
+
+# this = country
+bpm_rally_rival_government = {
+	add_modifier = {
+		name = bpm_revolution_in_danger
+	}
+	every_military_formation = {
+		add_organization = bpm_revolution_in_danger_organization
+		every_combat_unit = {
+			add_morale = bpm_revolution_in_danger_morale
+		}
+	}
+}
+
+# scope:country
+# scope:action
+bpm_lose_capital = {
+	scope:action.var:bpm_rival_government = {
+		save_scope_as = rival_government
+	}
+	scope:country = {
+		add_modifier = {
+			name = bpm_lost_capital
+			months = 12
+			is_decaying = yes
+		}
+		every_military_formation = {
+			add_organization = bpm_lost_capital_organization
+			every_combat_unit = {
+				add_morale = bpm_lost_capital_morale
+			}
+		}
+		if = {
+			limit = { is_player = yes }
+			post_notification = bpm_capital_lost
+		}
+	}
+	if = {
+		limit = {
+			scope:rival_government = {
+				bpm_not_fighting = { COUNTRY = scope:country }
+			}
+		}
+		scope:rival_government = {
+			create_diplomatic_play = {
+				target_country = scope:country
+				type = bpm_dp_revolution
+			}
+		}
+	}
+	clear_saved_scope = rival_government
+}
+
+# this = action
+bpm_update_revolt_leading_ig = {
+	if = {
+		limit = {
+			var:bpm_action_type ?= flag:bpm_action_revolt
+			any_in_list = {
+				variable = bpm_actively_involved
+				always = yes
+			}
+		}
+		save_temporary_scope_as = led_action
+		ordered_in_list = {
+			variable = bpm_actively_involved
+			order_by = ig_clout
+			position = 0
+			save_temporary_scope_as = leading_ig
+		}
+		set_variable = {
+			name = bpm_revolt_leading_ig
+			value = scope:leading_ig
+		}
+		clear_variable_list = bpm_revolt_supporting_igs
+		every_in_list = {
+			variable = bpm_actively_involved
+			limit = { NOT = { this = scope:leading_ig } }
+			scope:led_action = {
+				add_to_variable_list = {
+					name = bpm_revolt_supporting_igs
+					target = prev
+				}
+			}
+		}
+		if = {
+			limit = { exists = var:bpm_rival_government }
+			var:bpm_rival_government = {
+				set_variable = {
+					name = bpm_revolt_leading_ig
+					value = scope:leading_ig
+				}
+			}
+		}
 	}
 }
 
@@ -21,7 +413,7 @@ bpm_action_revolt_monthly = {
 bpm_revolt_update_weak_months = {
 	scope:action = {
 		if = {
-			limit = { bpm_revolt_action_clout < bpm_revolt_weak_clout }
+			limit = { bpm_action_total_clout_gui < scope:country.bpm_revolt_fizzle_threshold }
 			if = {
 				limit = { NOT = { has_variable = bpm_revolt_weak_months } }
 				set_variable = {
@@ -29,8 +421,7 @@ bpm_revolt_update_weak_months = {
 					value = 1
 				}
 			}
-			else_if = {
-				limit = { var:bpm_revolt_weak_months < bpm_revolt_weak_max_months }
+			else = {
 				change_variable = {
 					name = bpm_revolt_weak_months
 					add = 1
@@ -39,14 +430,7 @@ bpm_revolt_update_weak_months = {
 		}
 		else_if = {
 			limit = { has_variable = bpm_revolt_weak_months }
-			change_variable = {
-				name = bpm_revolt_weak_months
-				add = -1
-			}
-			if = {
-				limit = { var:bpm_revolt_weak_months <= 0 }
-				remove_variable = bpm_revolt_weak_months
-			}
+			remove_variable = bpm_revolt_weak_months
 		}
 	}
 }
@@ -356,7 +740,6 @@ bpm_revolt_triumphant_check = {
 	}
 	every_scope_state = {
 		limit = {
-			is_capital = no
 			state_region = {
 				bpm_has_revcell_level = { lvl = 4 }
 			}
@@ -391,6 +774,27 @@ bpm_revolt_triumphant_check = {
 		variable = bpm_revolt_triumphant_states
 		if = {
 			limit = {
+				is_capital = yes
+				owner = scope:country
+				bpm_revolt_can_take_state = yes
+			}
+			if = {
+				limit = { scope:country = { bpm_capital_fall_ends_government = yes } }
+				scope:country = { set_variable = bpm_capital_revolution }
+			}
+			else = {
+				scope:country = { set_variable = bpm_capital_lost }
+			}
+		}
+		if = {
+			limit = {
+				is_capital = yes
+				owner = scope:country
+				scope:country = { bpm_capital_fall_ends_government = yes }
+			}
+		}
+		else_if = {
+			limit = {
 				exists = scope:action.var:bpm_rival_government
 			}
 			scope:action.var:bpm_rival_government = {
@@ -411,6 +815,23 @@ bpm_revolt_triumphant_check = {
 		}
 	}
 	clear_variable_list = bpm_revolt_triumphant_states
+	if = {
+		limit = { has_variable = bpm_capital_revolution }
+		remove_variable = bpm_capital_revolution
+		if = {
+			limit = { has_variable = bpm_capital_lost }
+			remove_variable = bpm_capital_lost
+		}
+		bpm_revolt_succeeds = { CAUSE = capital }
+	}
+	else_if = {
+		limit = { has_variable = bpm_capital_lost }
+		remove_variable = bpm_capital_lost
+		if = {
+			limit = { bpm_capital_fall_starts_war = yes }
+			bpm_lose_capital = yes
+		}
+	}
 }
 
 # this = state
@@ -560,6 +981,7 @@ bpm_create_rival_government = {
 			name = bpm_rival_government
 			value = scope:new_country
 		}
+		bpm_update_revolt_leading_ig = yes
 		every_in_list = {
 			variable = bpm_actively_involved
 			scope:country = {
@@ -605,6 +1027,25 @@ bpm_create_rival_government = {
 			}
 		}
 	}
+	if = {
+		limit = {
+			scope:action = {
+				NOT = { has_variable = bpm_rival_government_announced }
+			}
+		}
+		scope:action = {
+			set_variable = bpm_rival_government_announced
+		}
+		if = {
+			limit = { scope:country = { is_player = yes } }
+			scope:new_country = { save_scope_as = proclaimed_rival_government }
+			scope:rival_government_seed_state = { save_scope_as = proclaimed_state }
+			scope:action.var:bpm_revolt_leading_ig ?= { save_scope_as = proclaimed_leading_ig }
+			scope:country = {
+				trigger_event = { id = bpm_revolution_results.105 popup = yes }
+			}
+		}
+	}
 	clear_saved_scope = new_country
 }
 
@@ -614,19 +1055,38 @@ bpm_rival_government_falls = {
 	if = {
 		limit = {
 			scope:action.var:bpm_rival_government ?= {
-				bpm_is_rival_government_of = { COUNTRY = scope:country }
+				is_country_alive = yes
 			}
 		}
 		scope:action.var:bpm_rival_government = {
 			save_scope_as = fallen_rival_government
-			if = {
-				limit = { is_player = yes }
+		}
+		if = {
+			limit = {
+				scope:fallen_rival_government = { is_player = yes }
+				scope:country = { is_player = no }
+			}
+			scope:fallen_rival_government = {
 				play_as = scope:country
 			}
+			scope:country = {
+				trigger_event = { id = bpm_revolution_results.104 popup = yes }
+			}
 		}
-		scope:country = {
-			trigger_event = { id = bpm_revolution_results.100 popup = yes }
+		else = {
+			if = {
+				limit = { scope:fallen_rival_government = { is_player = yes } }
+				scope:fallen_rival_government = {
+					play_as = scope:country
+				}
+			}
+			scope:country = {
+				trigger_event = { id = bpm_revolution_results.100 popup = yes }
+			}
 		}
+	}
+	else = {
+		scope:country = { bpm_deradicalize_failed_revolt = yes }
 	}
 }
 
@@ -741,6 +1201,9 @@ bpm_coalition_crossroads_happened = {
 		value = -0.85
 	}
 	every_interest_group = {
+		limit = {
+			NOT = { bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt } }
+		}
 		add_modifier = {
 			name = bpm_adapting_to_new_regime
 			days = 730
@@ -758,12 +1221,52 @@ bpm_coalition_crossroads_happened = {
 	bpm_setup_factions = yes
 }
 
+# this = ig
+bpm_remove_revolution_setbacks = {
+	remove_modifier = bpm_revolution_defeated
+	remove_modifier = bpm_revolution_defeated_conciliatory
+	remove_modifier = bpm_recently_failed_revolt
+}
+
+# this = country
+bpm_apply_revolution_modifiers = {
+	every_interest_group = {
+		limit = {
+			owner = {
+				NOT = {
+					is_target_in_variable_list = {
+						name = bpm_revolution_victory_igs
+						target = prev
+					}
+				}
+			}
+			NOT = { bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt } }
+		}
+		add_modifier = {
+			name = $DEFEATED$
+			years = 10
+			is_decaying = yes
+		}
+	}
+	every_in_list = {
+		variable = bpm_revolution_victory_igs
+		add_modifier = {
+			name = $VICTORIOUS$
+			years = 10
+			is_decaying = yes
+		}
+	}
+}
+
 bpm_coalition_revolution_victorious = {
 	clear_variable_list = bpm_revolution_victory_igs
 	every_interest_group = {
 		remove_modifier = modifier_revolution_defeated_light
 		remove_modifier = modifier_revolution_victorious_light
 		remove_modifier = bpm_modifier_revolution_victorious_light
+		remove_modifier = bpm_revolution_victorious
+		remove_modifier = bpm_revolution_victorious_conciliatory
+		bpm_remove_revolution_setbacks = yes
 	}
 	every_in_list = {
 		variable = bpm_civil_war_revolutionary_ig
@@ -788,6 +1291,14 @@ bpm_coalition_revolution_victorious = {
 			}
 		}
 		remove_modifier = bpm_empowered_ig
+	}
+	if = {
+		limit = { has_variable = bpm_conciliatory_revolution }
+		remove_variable = bpm_conciliatory_revolution
+		bpm_apply_revolution_modifiers = { VICTORIOUS = bpm_revolution_victorious_conciliatory DEFEATED = bpm_revolution_defeated_conciliatory }
+	}
+	else = {
+		bpm_apply_revolution_modifiers = { VICTORIOUS = bpm_revolution_victorious DEFEATED = bpm_revolution_defeated }
 	}
 
 	bpm_remove_political_stability_huge = yes

@@ -6,21 +6,119 @@
 	}
 }
 
+# this = country
+bpm_refresh_docket = {
+	bpm_update_docket_outliner_gui = yes
+	bpm_update_docket_gui = yes
+}
+
+# this = country
 bpm_update_docket_gui = {
 	clear_variable_list = bpm_the_docket
 	ordered_law = {
 		limit = { bpm_law_is_docket_candidate = yes }
 		order_by = bpm_law_docket_score
-		prev = { add_to_variable_list = { name = bpm_the_docket target = prev } }
+		max = bpm_docket_max_entries
+		check_range_bounds = no
+		owner = { add_to_variable_list = { name = bpm_the_docket target = prev } }
+	}
+	bpm_docket_update_selection = yes
+}
+
+# this = country
+# Selects the top law if the selected one is no longer on the docket
+bpm_docket_update_selection = {
+	if = {
+		limit = {
+			has_variable = bpm_docket_selected_law
+			NOT = { is_target_in_variable_list = { name = bpm_the_docket target = var:bpm_docket_selected_law } }
+		}
+		remove_variable = bpm_docket_selected_law
+	}
+	if = {
+		limit = { NOT = { has_variable = bpm_docket_selected_law } }
+		ordered_in_list = {
+			variable = bpm_the_docket
+			order_by = bpm_law_docket_score
+			position = 0
+			check_range_bounds = no
+			owner = { set_variable = { name = bpm_docket_selected_law value = prev } }
+		}
+	}
+	bpm_docket_list_possible_amendments = yes
+}
+
+# this = country
+bpm_docket_list_possible_amendments = {
+	clear_variable_list = bpm_docket_possible_amendments
+	save_temporary_scope_as = docket_country
+	var:bpm_docket_selected_law ?= {
+		every_possible_amendment_type = {
+			limit = { bpm_amendment_banned_from_enactment = no }
+			save_temporary_scope_as = possible_amendment
+			scope:docket_country = {
+				add_to_variable_list = { name = bpm_docket_possible_amendments target = scope:possible_amendment }
+			}
+		}
+	}
+}
+
+# this = country
+bpm_add_enactment_amendments = {
+	if = {
+		limit = { enacting_any_law = yes }
+		currently_enacting_law = {
+			save_temporary_scope_as = law
+			every_possible_amendment_type = {
+				limit = { bpm_amendment_will_be_added_on_enactment = yes }
+				add_to_temporary_list = bpm_chosen_enactment_amendments
+			}
+		}
+		every_in_list = {
+			list = bpm_chosen_enactment_amendments
+			save_temporary_scope_as = amendment_type
+			scope:law.owner = { bpm_add_enactment_amendment = yes }
+		}
+	}
+}
+
+# this = country, scope:law, scope:amendment_type
+bpm_add_enactment_amendment = {
+	ordered_interest_group = {
+		limit = { bpm_ig_is_enactment_amendment_sponsor = yes }
+		order_by = ig_clout
+		position = 0
+		check_range_bounds = no
+		save_temporary_scope_as = chosen_sponsor
+		scope:law = {
+			add_amendment = {
+				type = scope:amendment_type
+				sponsor = scope:chosen_sponsor
+				cooldown = 120
+			}
+		}
 	}
 }
 
 bpm_update_docket_outliner_gui = {
-	remove_variable = bpm_docket_top
+	if = {
+		limit = { has_variable = bpm_docket_top }
+		remove_variable = bpm_docket_top
+	}
 	ordered_law = {
 		limit = { bpm_law_is_docket_candidate = yes }
 		order_by = bpm_law_docket_score
 		position = 0
+		check_range_bounds = no
+		prev = { set_variable = { name = bpm_docket_top value = prev } }
+	}
+}
+
+bpm_init_docket_outliner_gui = {
+	ordered_law = {
+		limit = { bpm_law_is_docket_candidate = yes }
+		order_by = bpm_law_docket_score
+		position = 1
 		check_range_bounds = no
 		prev = { set_variable = { name = bpm_docket_top value = prev } }
 	}
@@ -39,7 +137,7 @@ bpm_update_law_enactment_docket = {
 			save_temporary_scope_as = next_law
 			if = {
 				limit = {
-					bpm_law_executive_would_edict = yes
+					bpm_law_executive_will_edict = yes
 				}
 				owner = {
 					bpm_start_enactment_as_edict = {

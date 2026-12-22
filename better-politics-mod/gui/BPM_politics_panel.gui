@@ -96,70 +96,85 @@ types politics_panel_types
 					name = "tutorial_highlight_interest_groups_tab"
 				}
 
-                blockoverride "third_button" {
-					text = "ENACTMENT"
+				blockoverride "third_button" {
+					text = "THE_DOCKET"
 				}
 				blockoverride "third_button_tooltip" {
-					tooltip = "ENACTMENT"
+					tooltip = "THE_DOCKET"
 				}
 				blockoverride "third_button_click" {
-					onclick = "[InformationPanel.SelectTab('enactment')]"
+					onclick = "[InformationPanel.SelectTab('docket')]"
 				}
 				blockoverride "third_button_visibility" {
-					visible = "[InformationPanel.IsTabSelected('enactment')]"
+					visible = "[InformationPanel.IsTabSelected('docket')]"
 				}
 				blockoverride "third_button_visibility_checked" {
-					visible = "[Not( InformationPanel.IsTabSelected('enactment') )]"
+					visible = "[Not( InformationPanel.IsTabSelected('docket') )]"
 				}
 				blockoverride "third_button_selected" {
-					text = "ENACTMENT"
-				}
-				blockoverride "third_button_name" {
-					name = "tutorial_highlight_laws_tab"
+					text = "THE_DOCKET"
 				}
 
 				blockoverride "fourth_button" {
-					text = "LAWS"
+					text = "ENACTMENT"
 				}
 				blockoverride "fourth_button_tooltip" {
-					tooltip = "LAWS"
+					tooltip = "ENACTMENT"
 				}
 				blockoverride "fourth_button_click" {
-					onclick = "[InformationPanel.SelectTab('laws')]"
+					onclick = "[InformationPanel.SelectTab('enactment')]"
 				}
 				blockoverride "fourth_button_visibility" {
-					visible = "[InformationPanel.IsTabSelected('laws')]"
+					visible = "[InformationPanel.IsTabSelected('enactment')]"
 				}
 				blockoverride "fourth_button_visibility_checked" {
-					visible = "[Not( InformationPanel.IsTabSelected('laws') )]"
+					visible = "[Not( InformationPanel.IsTabSelected('enactment') )]"
 				}
 				blockoverride "fourth_button_selected" {
-					text = "LAWS"
+					text = "ENACTMENT"
 				}
 				blockoverride "fourth_button_name" {
 					name = "tutorial_highlight_laws_tab"
 				}
 
 				blockoverride "fifth_button" {
-					text = "INSTITUTIONS"
+					text = "LAWS"
 				}
 				blockoverride "fifth_button_tooltip" {
-					tooltip = "INSTITUTIONS"
+					tooltip = "LAWS"
 				}
 				blockoverride "fifth_button_click" {
-					onclick = "[InformationPanel.SelectTab('institutions')]"
+					onclick = "[InformationPanel.SelectTab('laws')]"
 				}
 				blockoverride "fifth_button_visibility" {
-					visible = "[InformationPanel.IsTabSelected('institutions')]"
+					visible = "[InformationPanel.IsTabSelected('laws')]"
 				}
 				blockoverride "fifth_button_visibility_checked" {
-					visible = "[Not( InformationPanel.IsTabSelected('institutions') )]"
+					visible = "[Not( InformationPanel.IsTabSelected('laws') )]"
 				}
 				blockoverride "fifth_button_selected" {
-					text = "INSTITUTIONS"
+					text = "LAWS"
 				}
 				blockoverride "fifth_button_name" {
-					name = "tutorial_highlight_institutions_tab"
+					name = "tutorial_highlight_laws_tab"
+				}
+
+				# tab_buttons only has five slots, so the institutions tab is appended after them
+				# and the end divider is moved behind it
+				blockoverride "divider_fade_right" {
+					visible = no
+				}
+
+				bpm_institutions_tab_button = {}
+				bpm_institutions_tab_selected = {}
+
+				icon = {
+					texture = "gfx/interface/tabs/tab_divider.dds"
+					layoutpolicy_horizontal = fixed
+					layoutpolicy_vertical = expanding
+					size = { 5 -1 }
+					spriteType = Corneredstretched
+					spriteborder = { 0 20 }
 				}
 			}
 		}
@@ -186,7 +201,6 @@ types politics_panel_types
 				state = {
 					name = _show
 					trigger_on_create = yes
-					on_start = "[GetScriptedGui('bpm_docket_update_sgui').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
 					on_finish = "[GetScriptedGui('bpm_update_enactment_gui').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
 				}
 				using = default_fade_in_out
@@ -195,18 +209,16 @@ types politics_panel_types
 						layoutpolicy_horizontal = expanding
 						layoutpolicy_vertical = expanding
 
-						bpm_enactment_view_tabs = {
-							visible = "[GetPlayer.IsEnactingLaw]"
+						textbox = {
+							visible = "[Not(GetPlayer.IsEnactingLaw)]"
+							autoresize = yes
+							margin = { 10 20 }
+							default_format = "#weak"
+							text = "BPM_ENACTMENT_EMPTY"
 						}
 
 						bpm_enactment_panel_content = {
-							visible = "[And(GetPlayer.IsEnactingLaw, Not(GetVariableSystem.Exists('bpm_enactment_view')))]"
-							layoutpolicy_horizontal = expanding
-							layoutpolicy_vertical = expanding
-						}
-
-						bpm_docket_view = {
-							visible = "[Or(Not(GetPlayer.IsEnactingLaw), GetVariableSystem.HasValue('bpm_enactment_view', 'docket'))]"
+							visible = "[GetPlayer.IsEnactingLaw]"
 							layoutpolicy_horizontal = expanding
 							layoutpolicy_vertical = expanding
 						}
@@ -235,6 +247,22 @@ types politics_panel_types
 					}
 				}
 			}
+
+			fullscreen_scrollarea = {
+				visible = "[InformationPanel.IsTabSelected('docket')]"
+				state = {
+					name = _show
+					trigger_on_create = yes
+					on_start = "[GetScriptedGui('bpm_docket_update_sgui').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+				}
+				using = default_fade_in_out
+				blockoverride "scrollarea_content" {
+					bpm_docket_view = {
+						layoutpolicy_horizontal = expanding
+						layoutpolicy_vertical = expanding
+					}
+				}
+			}
 		}
 
 		### LAWS SEARCH RESULTS (floating above content)
@@ -251,6 +279,37 @@ types politics_panel_types
 					FancyTooltip_LawType = {}
 				}
 			}
+		}
+	}
+
+	### INSTITUTIONS TAB
+	type bpm_institutions_tab_button = tab_button {
+		name = "tutorial_highlight_institutions_tab"
+		visible = "[Not( InformationPanel.IsTabSelected('institutions') )]"
+		layoutstretchfactor_horizontal = 1
+		layoutpolicy_horizontal = preferred
+		tooltip = "INSTITUTIONS"
+		using = tooltip_above
+		onclick = "[InformationPanel.SelectTab('institutions')]"
+
+		textbox = {
+			text = "INSTITUTIONS"
+			default_format = "#title"
+			using = tab_text_properties
+		}
+	}
+
+	type bpm_institutions_tab_selected = icon {
+		name = "tutorial_highlight_institutions_tab"
+		visible = "[InformationPanel.IsTabSelected('institutions')]"
+		using = selected_tabs
+		layoutstretchfactor_horizontal = 1
+		layoutpolicy_horizontal = preferred
+
+		textbox = {
+			text = "INSTITUTIONS"
+			default_format = "#variable"
+			using = tab_text_properties
 		}
 	}
 

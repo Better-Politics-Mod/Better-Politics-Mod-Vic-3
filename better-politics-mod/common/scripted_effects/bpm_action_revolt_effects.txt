@@ -1,19 +1,7 @@
 ﻿# preparation phase
-# this = action
 # scope:country
 # scope:action
 bpm_action_revolt_do = {
-	if = {
-		limit = {
-			scope:action = {
-				NOT = { has_variable = bpm_revolt_had_cells }
-				bpm_number_of_states_with_cells > 0
-			}
-		}
-		scope:action = {
-			set_variable = bpm_revolt_had_cells
-		}
-	}
 	if = {
 		limit = { bpm_revolt_has_withered = yes }
 		bpm_revolt_fails = { CAUSE = withered }
@@ -50,11 +38,7 @@ bpm_action_revolt_monthly_progress = {
 		bpm_shrink_or_grow_in_states = yes
 	}
 	if = {
-		limit = {
-			scope:action.var:bpm_rival_government ?= {
-				is_country_alive = yes
-			}
-		}
+		limit = { scope:action = { bpm_action_has_rival_government = yes } }
 		scope:action.var:bpm_rival_government = {
 			save_scope_as = rival_government
 			bpm_update_illegitimate_months = yes
@@ -199,11 +183,7 @@ bpm_rival_government_conquers = {
 # scope:action
 bpm_revolt_fails = {
 	if = {
-		limit = {
-			scope:action.var:bpm_rival_government ?= {
-				bpm_is_rival_government_of = { COUNTRY = scope:country }
-			}
-		}
+		limit = { scope:action = { bpm_action_has_rival_government = yes } }
 		scope:action.var:bpm_rival_government = {
 			set_variable = {
 				name = bpm_revolt_end_cause
@@ -224,11 +204,7 @@ bpm_revolt_fails = {
 bpm_revolt_succeeds = {
 	clear_saved_scope = victorious_rival_government
 	if = {
-		limit = {
-			scope:action.var:bpm_rival_government ?= {
-				bpm_is_rival_government_of = { COUNTRY = scope:country }
-			}
-		}
+		limit = { scope:action = { bpm_action_has_rival_government = yes } }
 		scope:action.var:bpm_rival_government = {
 			save_scope_as = victorious_rival_government
 			if = {
@@ -250,18 +226,18 @@ bpm_revolt_succeeds = {
 			name = bpm_revolution_victory_cause
 			value = flag:$CAUSE$
 		}
-		clear_variable_list = bpm_civil_war_revolutionary_ig
+		clear_variable_list = bpm_revolution_victory_igs
 	}
-	scope:action = {
-		every_in_list = {
-			variable = bpm_actively_involved
+	scope:country = {
+		every_interest_group = {
+			limit = { var:bpm_action ?= scope:action }
 			set_variable = {
 				name = bpm_awaiting_power
 				months = 7
 			}
 			scope:country = {
 				add_to_variable_list = {
-					name = bpm_civil_war_revolutionary_ig
+					name = bpm_revolution_victory_igs
 					target = prev
 				}
 			}
@@ -368,41 +344,26 @@ bpm_lose_capital = {
 # this = action
 bpm_update_revolt_leading_ig = {
 	if = {
-		limit = {
-			var:bpm_action_type ?= flag:bpm_action_revolt
-			any_in_list = {
-				variable = bpm_actively_involved
-				always = yes
-			}
-		}
+		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
 		save_temporary_scope_as = led_action
-		ordered_in_list = {
-			variable = bpm_actively_involved
-			order_by = ig_clout
-			position = 0
-			save_temporary_scope_as = leading_ig
-		}
-		set_variable = {
-			name = bpm_revolt_leading_ig
-			value = scope:leading_ig
-		}
-		clear_variable_list = bpm_revolt_supporting_igs
-		every_in_list = {
-			variable = bpm_actively_involved
-			limit = { NOT = { this = scope:leading_ig } }
-			scope:led_action = {
-				add_to_variable_list = {
-					name = bpm_revolt_supporting_igs
-					target = prev
-				}
-			}
-		}
-		if = {
-			limit = { exists = var:bpm_rival_government }
-			var:bpm_rival_government = {
-				set_variable = {
-					name = bpm_revolt_leading_ig
-					value = scope:leading_ig
+		parent = {
+			ordered_interest_group = {
+				limit = { var:bpm_action ?= scope:led_action }
+				order_by = ig_clout
+				position = 0
+				check_range_bounds = no
+				save_temporary_scope_as = leading_ig
+				scope:led_action = {
+					set_variable = {
+						name = bpm_revolt_leading_ig
+						value = scope:leading_ig
+					}
+					var:bpm_rival_government ?= {
+						set_variable = {
+							name = bpm_revolt_leading_ig
+							value = scope:leading_ig
+						}
+					}
 				}
 			}
 		}
@@ -413,7 +374,7 @@ bpm_update_revolt_leading_ig = {
 bpm_revolt_update_weak_months = {
 	scope:action = {
 		if = {
-			limit = { bpm_action_total_clout_gui < scope:country.bpm_revolt_fizzle_threshold }
+			limit = { bpm_action_clout < scope:country.bpm_revolt_fizzle_threshold }
 			if = {
 				limit = { NOT = { has_variable = bpm_revolt_weak_months } }
 				set_variable = {
@@ -435,48 +396,30 @@ bpm_revolt_update_weak_months = {
 	}
 }
 
+# this = country
+# scope:country
+# scope:action
 bpm_shrink_or_grow_in_states = {
-	every_key_in_variable_map = {
-		variable = bpm_revcells
-		if = {
-			limit = {
-				NOT = {
-					exists = this
-				}
-			}
-			owner = {
-				remove_from_variable_map = {
-					name = bpm_revcells
-					key = prev
-				}
+	scope:action = {
+		every_key_in_variable_map = {
+			variable = bpm_revcells
+			random_scope_state = {
+				limit = { bpm_state_in_revolt_country = { COUNTRY = scope:country } }
+				bpm_revcell_monthly_roll = yes
 			}
 		}
 	}
-	if = {
-		limit = {
-			scope:action = {
-				has_variable_map = bpm_revcells
-			}
-		}
-		scope:action = {
-			every_key_in_variable_map = {
-				variable = bpm_revcells
-				random_scope_state = {
-					limit = { bpm_state_in_revolt_country = { COUNTRY = scope:country } }
-					bpm_revcell_monthly_roll = yes
-				}
-			}
-		}
-		bpm_revolt_spawn_cells = yes
-	}
-	else = {
-		random_state = {
-			limit = {
-				bpm_state_in_revolt_country = { COUNTRY = scope:country }
-				turmoil >= 0.25
-			}
+	bpm_revolt_spawn_cells = yes
+}
+
+# scope:country
+# scope:action
+bpm_revolt_plant_first_cell = {
+	scope:country = {
+		random_scope_state = {
+			limit = { turmoil >= 0.25 }
 			state_region = {
-				bpm_increase_cell_level = yes
+				bpm_increase_revcell = yes
 			}
 		}
 	}
@@ -500,8 +443,6 @@ bpm_revolt_spawn_cells_in_country = {
 		limit = {
 			turmoil >= 0.25
 			bpm_action_cell_level = 0
-			bpm_state_reach_category >= 3
-			bpm_revcell_grow_chance > 0
 		}
 		random = {
 			chance = bpm_revcell_grow_chance
@@ -608,54 +549,31 @@ bpm_reduce_revcell = {
 	}
 }
 
-bpm_reduce_cell_level = {
-	bpm_reduce_revcell = yes
-}
-
-bpm_increase_cell_level_spillover = {
-	bpm_increase_revcell = yes
-}
-
+# this = state_region
+# scope:country
+# scope:action
 bpm_increase_cell_level = {
 	if = {
 		limit = {
 			NOT = { bpm_has_revcell_level = { lvl = 4 } }
-			bpm_revcell_can_reach_level_4 = yes
 		}
-		bpm_increase_revcell = yes
+		if = {
+			limit = { bpm_revcell_can_reach_level_4 = yes }
+			bpm_increase_revcell = yes
+		}
 	}
-	else_if = {
-		limit = {
-			bpm_has_revcell_level = { lvl = 4 }
-			any_scope_state = {
-				bpm_state_in_revolt_country = { COUNTRY = scope:country }
-				any_neighbouring_state = {
-					bpm_state_in_revolt_country = { COUNTRY = scope:country }
-					state_region = {
-						bpm_revcell_can_be_spread_to = yes
-					}
-				}
-			}
-		}
+	else = {
 		random_scope_state = {
 			limit = {
 				bpm_state_in_revolt_country = { COUNTRY = scope:country }
 				any_neighbouring_state = {
-					bpm_state_in_revolt_country = { COUNTRY = scope:country }
-					state_region = {
-						bpm_revcell_can_be_spread_to = yes
-					}
+					bpm_state_can_receive_spillover = yes
 				}
 			}
 			random_neighbouring_state = {
-				limit = {
-					bpm_state_in_revolt_country = { COUNTRY = scope:country }
-					state_region = {
-						bpm_revcell_can_be_spread_to = yes
-					}
-				}
+				limit = { bpm_state_can_receive_spillover = yes }
 				state_region = {
-					bpm_increase_cell_level_spillover = yes
+					bpm_increase_revcell = yes
 				}
 			}
 		}
@@ -697,7 +615,6 @@ bpm_increase_or_shrink_tt = {
 # scope:country
 # scope:action
 bpm_revolt_triumphant_check = {
-	clear_variable_list = bpm_revolt_triumphant_states
 	if = {
 		limit = {
 			scope:action = {
@@ -713,125 +630,106 @@ bpm_revolt_triumphant_check = {
 			remove_variable = bpm_rival_government
 		}
 	}
+	bpm_revolt_return_lost_states = yes
 	if = {
 		limit = {
-			exists = scope:action.var:bpm_rival_government
+			capital ?= {
+				state_region = { bpm_has_revcell_level = { lvl = 4 } }
+				bpm_revolt_can_take_state = yes
+			}
+			bpm_capital_fall_ends_government = yes
 		}
+		bpm_revolt_succeeds = { CAUSE = capital }
+	}
+	else = {
+		capital ?= { save_scope_as = threatened_capital }
+		bpm_revolt_take_states = yes
+		if = {
+			limit = {
+				NOT = { scope:threatened_capital.owner ?= scope:country }
+				bpm_capital_fall_starts_war = yes
+			}
+			bpm_lose_capital = yes
+		}
+		clear_saved_scope = threatened_capital
+	}
+}
+
+# scope:country
+# scope:action
+bpm_revolt_return_lost_states = {
+	if = {
+		limit = { scope:action = { bpm_action_has_rival_government = yes } }
 		scope:action.var:bpm_rival_government = {
 			every_scope_state = {
 				limit = {
 					has_variable = bpm_swapped
 					bpm_action_cell_level <= 1
 				}
-				scope:country = {
-					add_to_variable_list = {
-						name = bpm_revolt_returning_states
-						target = prev
-					}
+				add_to_local_variable_list = {
+					name = bpm_returning_states
+					target = this
 				}
 			}
 		}
-		every_in_list = {
-			variable = bpm_revolt_returning_states
+		every_in_local_list = {
+			variable = bpm_returning_states
 			set_state_owner = scope:country
 			bpm_state_unswap = yes
 		}
-		clear_variable_list = bpm_revolt_returning_states
+		clear_local_variable_list = bpm_returning_states
 	}
-	every_scope_state = {
-		limit = {
-			state_region = {
-				bpm_has_revcell_level = { lvl = 4 }
-			}
-		}
-		scope:country = {
-			add_to_variable_list = {
-				name = bpm_revolt_triumphant_states
-				target = prev
-			}
-		}
-	}
-	every_direct_subject = {
-		limit = {
-			bpm_is_rival_government = yes
-			NOT = { scope:action.var:bpm_rival_government ?= this }
-		}
-		every_scope_state = {
-			limit = {
-				state_region = {
-					bpm_has_revcell_level = { lvl = 4 }
+}
+
+# scope:country
+# scope:action
+bpm_revolt_take_states = {
+	scope:action = {
+		every_key_in_variable_map = {
+			variable = bpm_revcells
+			limit = { bpm_has_revcell_level = { lvl = 4 } }
+			every_scope_state = {
+				limit = {
+					bpm_state_in_revolt_country = { COUNTRY = scope:country }
+					owner = {
+						NOT = { scope:action.var:bpm_rival_government ?= this }
+					}
 				}
-			}
-			scope:country = {
-				add_to_variable_list = {
-					name = bpm_revolt_triumphant_states
-					target = prev
+				add_to_local_variable_list = {
+					name = bpm_triumphant_states
+					target = this
 				}
 			}
 		}
 	}
-	every_in_list = {
-		variable = bpm_revolt_triumphant_states
+	every_in_local_list = {
+		variable = bpm_triumphant_states
 		if = {
 			limit = {
-				is_capital = yes
-				owner = scope:country
 				bpm_revolt_can_take_state = yes
+				NOT = {
+					AND = {
+						is_capital = yes
+						owner = scope:country
+						scope:country = { bpm_capital_fall_ends_government = yes }
+					}
+				}
 			}
 			if = {
-				limit = { scope:country = { bpm_capital_fall_ends_government = yes } }
-				scope:country = { set_variable = bpm_capital_revolution }
+				limit = { exists = scope:action.var:bpm_rival_government }
+				set_state_owner = scope:action.var:bpm_rival_government
+				bpm_state_break_away = yes
 			}
 			else = {
-				scope:country = { set_variable = bpm_capital_lost }
+				save_scope_as = rival_government_seed_state
+				scope:country = {
+					bpm_create_rival_government = yes
+				}
+				clear_saved_scope = rival_government_seed_state
 			}
-		}
-		if = {
-			limit = {
-				is_capital = yes
-				owner = scope:country
-				scope:country = { bpm_capital_fall_ends_government = yes }
-			}
-		}
-		else_if = {
-			limit = {
-				exists = scope:action.var:bpm_rival_government
-			}
-			scope:action.var:bpm_rival_government = {
-				save_temporary_scope_as = rival_government
-			}
-			if = {
-				limit = { bpm_state_can_join_rival_government = yes }
-				bpm_state_flip_to_rival = yes
-			}
-		}
-		else_if = {
-			limit = { bpm_state_is_revolution_candidate = yes }
-			save_scope_as = rival_government_seed_state
-			scope:country = {
-				bpm_create_rival_government = yes
-			}
-			clear_saved_scope = rival_government_seed_state
 		}
 	}
-	clear_variable_list = bpm_revolt_triumphant_states
-	if = {
-		limit = { has_variable = bpm_capital_revolution }
-		remove_variable = bpm_capital_revolution
-		if = {
-			limit = { has_variable = bpm_capital_lost }
-			remove_variable = bpm_capital_lost
-		}
-		bpm_revolt_succeeds = { CAUSE = capital }
-	}
-	else_if = {
-		limit = { has_variable = bpm_capital_lost }
-		remove_variable = bpm_capital_lost
-		if = {
-			limit = { bpm_capital_fall_starts_war = yes }
-			bpm_lose_capital = yes
-		}
-	}
+	clear_local_variable_list = bpm_triumphant_states
 }
 
 # this = state
@@ -910,43 +808,30 @@ bpm_state_swap_radicals_loyalists = {
 }
 
 # this = state
-bpm_state_mark_swapped = {
-	set_variable = bpm_swapped
-	set_variable = {
-		name = bpm_swapped_rival
-		value = $RIVAL$
-	}
-}
-
-# this = state
-# scope:rival_government
-bpm_state_flip_to_rival = {
-	set_state_owner = scope:rival_government
+bpm_state_break_away = {
 	if = {
 		limit = { NOT = { has_variable = bpm_swapped } }
 		bpm_state_swap_radicals_loyalists = yes
+		set_variable = bpm_swapped
 	}
-	bpm_state_mark_swapped = { RIVAL = scope:rival_government }
 }
 
 # this = state
 bpm_state_unswap = {
-	bpm_state_swap_radicals_loyalists = yes
-	remove_variable = bpm_swapped
-	remove_variable = bpm_swapped_rival
+	if = {
+		limit = { has_variable = bpm_swapped }
+		bpm_state_swap_radicals_loyalists = yes
+		remove_variable = bpm_swapped
+	}
 }
 
 # this = country
 bpm_unswap_returned_states = {
-	every_scope_state = {
-		limit = {
-			has_variable = bpm_swapped
-			OR = {
-				NOT = { exists = var:bpm_swapped_rival }
-				NOT = { owner = var:bpm_swapped_rival }
-			}
+	if = {
+		limit = { bpm_is_rival_government = no }
+		every_scope_state = {
+			bpm_state_unswap = yes
 		}
-		bpm_state_unswap = yes
 	}
 }
 
@@ -958,23 +843,10 @@ bpm_create_rival_government = {
 	create_country = {
 		origin = scope:country
 		state = scope:rival_government_seed_state
-		on_created = {
-			set_variable = bpm_coniq
-		}
-	}
-	random_country = {
-		limit = {
-			has_variable = bpm_coniq
-		}
-		remove_variable = bpm_coniq
-		save_scope_as = new_country
 	}
 	scope:rival_government_seed_state = {
-		if = {
-			limit = { NOT = { has_variable = bpm_swapped } }
-			bpm_state_swap_radicals_loyalists = yes
-		}
-		bpm_state_mark_swapped = { RIVAL = scope:new_country }
+		owner = { save_scope_as = new_country }
+		bpm_state_break_away = yes
 	}
 	scope:action = {
 		set_variable = {
@@ -982,51 +854,28 @@ bpm_create_rival_government = {
 			value = scope:new_country
 		}
 		bpm_update_revolt_leading_ig = yes
-		every_in_list = {
-			variable = bpm_actively_involved
-			scope:country = {
-				add_to_variable_list = {
-					name = bpmtotransferrev
-					target = prev.type
-				}
-			}
-		}
 	}
 	scope:new_country = {
 		bpm_setup_country = yes
 		every_interest_group = {
-			limit = {
-				scope:country = {
-					is_target_in_variable_list = {
-						name = bpmtotransferrev
-						target = prev.type
-					}
-				}
-			}
+			limit = { bpm_ig_type_backs_action = yes }
 			owner = {
 				add_to_variable_list = {
-					name = bpm_civil_war_revolutionary_ig
+					name = bpm_revolution_victory_igs
 					target = prev
 				}
 			}
 		}
 		bpm_make_government_of_national_defence = yes
 	}
-	clear_variable_list = bpmtotransferrev
 	create_diplomatic_pact = {
 		country = scope:new_country
 		type = bpm_rival_government
 	}
 	scope:new_country = {
 		post_notification = bpm_rival_government_proclaimed
-		if = {
-			limit = { scope:country = { has_variable = bpm_revolt_selected_action } }
-			set_variable = {
-				name = bpm_revolt_selected_action
-				value = scope:country.var:bpm_revolt_selected_action
-			}
-		}
 	}
+	scope:country = { bpm_mirror_selected_action_to_rivals = yes }
 	if = {
 		limit = {
 			scope:action = {
@@ -1053,11 +902,7 @@ bpm_create_rival_government = {
 # scope:action
 bpm_rival_government_falls = {
 	if = {
-		limit = {
-			scope:action.var:bpm_rival_government ?= {
-				is_country_alive = yes
-			}
-		}
+		limit = { scope:action = { bpm_action_has_rival_government = yes } }
 		scope:action.var:bpm_rival_government = {
 			save_scope_as = fallen_rival_government
 		}
@@ -1120,7 +965,7 @@ bpm_make_government_of_national_defence = {
 	bpm_update_ideology_all_igs = yes
 	recalculate_pop_ig_support = yes
 	every_in_list = {
-		variable = bpm_civil_war_revolutionary_ig
+		variable = bpm_revolution_victory_igs
 		add_ideology = ideology_provgov_member
 	}
 	active_law:lawgroup_distribution_of_power ?= {
@@ -1140,7 +985,7 @@ bpm_make_government_of_national_defence = {
 
 bpm_set_provisional_government_ruler = {
 	ordered_in_list = {
-		variable = bpm_civil_war_revolutionary_ig
+		variable = bpm_revolution_victory_igs
 		order_by = ig_clout
 		position = 0
 		leader ?= {
@@ -1150,50 +995,6 @@ bpm_set_provisional_government_ruler = {
 	bpm_update_hog = yes
 	bpm_form_ruling_coalition_enactment = yes
 }
-
-bpm_do_jank_civil_war_end = {
-	random_state = {
-		limit = {
-			state_region = s:STATE_MADEIRA
-		}
-		save_scope_as = jank_state
-		owner = {
-			save_scope_as = prevowner
-		}
-	}
-	every_country = {
-		remove_variable = bpm_civil_war_jank_country
-	}
-	create_country = {
-		origin = this
-		state = scope:jank_state
-		on_created = {
-			set_variable = bpm_civil_war_jank_country
-		}
-	}
-	random_country = {
-		limit = {
-			has_variable = bpm_civil_war_jank_country
-		}
-		save_scope_as = new_country
-	}
-	play_as = scope:new_country
-	scope:new_country = {
-		annex_as_civil_war = prev
-		every_scope_state = {
-			limit = {
-				state_region = s:STATE_MADEIRA
-			}
-			set_state_owner = scope:prevowner
-		}
-	}
-
-	bpm_coalition_revolution_victorious = yes
-	scope:new_country = {
-		remove_variable = civil_war_type_var
-	}
-}
-
 
 bpm_coalition_crossroads_happened = {
 	# Revolutionary Fervour
@@ -1259,7 +1060,6 @@ bpm_apply_revolution_modifiers = {
 }
 
 bpm_coalition_revolution_victorious = {
-	clear_variable_list = bpm_revolution_victory_igs
 	every_interest_group = {
 		remove_modifier = modifier_revolution_defeated_light
 		remove_modifier = modifier_revolution_victorious_light
@@ -1268,14 +1068,6 @@ bpm_coalition_revolution_victorious = {
 		remove_modifier = bpm_revolution_victorious_conciliatory
 		bpm_remove_revolution_setbacks = yes
 	}
-	every_in_list = {
-		variable = bpm_civil_war_revolutionary_ig
-		owner = { add_to_variable_list = {
-			name = bpm_revolution_victory_igs
-			target = prev
-		} }
-	}
-
 	bpm_coalition_crossroads_happened = yes
 
 
@@ -1374,44 +1166,62 @@ bpm_update_reach_lists = {
 	if = {
 		limit = { has_variable = bpm_revolt_selected_action }
 		var:bpm_revolt_selected_action = { save_scope_as = action }
-		ordered_state = {
-			limit = {
-				bpm_state_in_revolt_country = { COUNTRY = scope:reach_country }
-				bpm_state_in_revolt_reach = yes
-			}
+		bpm_collect_reach_states = yes
+		every_direct_subject = {
+			limit = { bpm_is_rival_government = yes }
+			bpm_collect_reach_states = yes
+		}
+		ordered_in_local_list = {
+			variable = bpm_reach_states
 			order_by = bpm_state_reach
 			max = 10000
 			check_range_bounds = no
+			set_local_variable = {
+				name = bpm_reach_category
+				value = bpm_state_reach_category
+			}
 			if = {
-				limit = { bpm_state_reach_category = 1 }
+				limit = { local_var:bpm_reach_category = 1 }
 				scope:reach_country = { add_to_variable_list = { name = bpm_reach_states_1 target = prev } }
 			}
 			else_if = {
-				limit = { bpm_state_reach_category = 2 }
+				limit = { local_var:bpm_reach_category = 2 }
 				scope:reach_country = { add_to_variable_list = { name = bpm_reach_states_2 target = prev } }
 			}
 			else_if = {
-				limit = { bpm_state_reach_category = 3 }
+				limit = { local_var:bpm_reach_category = 3 }
 				scope:reach_country = { add_to_variable_list = { name = bpm_reach_states_3 target = prev } }
 			}
 			else_if = {
-				limit = { bpm_state_reach_category = 4 }
+				limit = { local_var:bpm_reach_category = 4 }
 				scope:reach_country = { add_to_variable_list = { name = bpm_reach_states_4 target = prev } }
 			}
-			else = {
+			else_if = {
+				limit = { local_var:bpm_reach_category = 5 }
 				scope:reach_country = { add_to_variable_list = { name = bpm_reach_states_5 target = prev } }
 			}
 		}
-		ordered_state = {
-			limit = {
-				bpm_state_in_revolt_country = { COUNTRY = scope:reach_country }
-				bpm_action_cell_level > 0
-			}
+		ordered_in_local_list = {
+			variable = bpm_reach_states
+			limit = { bpm_action_cell_level > 0 }
 			order_by = bpm_action_cell_level
 			max = 10000
 			check_range_bounds = no
 			scope:reach_country = { add_to_variable_list = { name = bpm_revolt_cell_states target = prev } }
 		}
+		clear_local_variable_list = bpm_reach_states
 		clear_saved_scope = action
+	}
+}
+
+# this = country
+# scope:action
+bpm_collect_reach_states = {
+	every_scope_state = {
+		limit = { bpm_state_in_revolt_reach = yes }
+		add_to_local_variable_list = {
+			name = bpm_reach_states
+			target = this
+		}
 	}
 }

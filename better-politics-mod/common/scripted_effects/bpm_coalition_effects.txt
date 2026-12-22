@@ -1,9 +1,5 @@
 ﻿bpm_coalition_and_actions_init = {
 	add_to_global_variable_list = {
-		name = bpm_ig_strategies
-		target = flag:bpm_strategy_default
-	}
-	add_to_global_variable_list = {
 		name = bpm_coalition_actions
 		target = flag:bpm_action_revolt
 	}
@@ -19,18 +15,13 @@
 
 bpm_coalition_and_actions = {
 	save_scope_as = country
-	# == Coalition and Actions
 	bpm_expel_from_revolts = yes
-	# First each IG should decide on a strategy & an action
 	every_activated_interest_group = {
 		save_scope_as = ig
-		bpm_ig_decide_strategy = yes
 		bpm_ig_select_action = yes
 		clear_saved_scope = ig
 	}
-
 	bpm_purge_actions = yes
-
 	clear_saved_scope = country
 }
 
@@ -42,7 +33,7 @@ bpm_expel_from_revolts = {
 			save_temporary_scope_as = ig
 			bpm_can_join_revolt = no
 		}
-		bpm_ig_leave_all_actions = yes
+		remove_variable = bpm_action
 		remove_modifier = bpm_conciliatory
 		add_modifier = {
 			name = bpm_conciliatory
@@ -52,60 +43,8 @@ bpm_expel_from_revolts = {
 	}
 }
 
-# this = ig
-bpm_ig_leave_all_actions = {
-	save_temporary_scope_as = leaving_ig
-	owner = {
-		every_in_list = {
-			variable = bpm_active_actions
-			limit = {
-				is_target_in_variable_list = {
-					name = bpm_actively_involved
-					target = scope:leaving_ig
-				}
-			}
-			remove_list_variable = {
-				name = bpm_actively_involved
-				target = scope:leaving_ig
-			}
-		}
-	}
-	if = {
-		limit = { has_variable = bpm_action }
-		remove_variable = bpm_action
-	}
-}
-
-# this = ig
-bpm_ig_enter_action = {
-	save_temporary_scope_as = entering_ig
-	$ACTION$ = {
-		add_to_variable_list = {
-			name = bpm_actively_involved
-			target = scope:entering_ig
-		}
-	}
-	set_variable = {
-		name = bpm_action
-		value = $ACTION$
-	}
-}
-
-# scope:ig = founder
-# scope:created_action
-bpm_ig_rally_followers = {
-	scope:ig.owner = {
-		every_interest_group = {
-			limit = { bpm_ig_would_follow_founder = yes }
-			bpm_ig_leave_all_actions = yes
-			bpm_ig_enter_action = { ACTION = scope:created_action }
-		}
-	}
-}
-
+# this = country
 # scope:country
-# deletes actions with no actively involved IG
-# and removes the action variable from IGs whose action no longer exists
 bpm_purge_actions = {
 	every_in_list = {
 		variable = bpm_active_actions
@@ -114,313 +53,123 @@ bpm_purge_actions = {
 		scope:action ?= { bpm_update_revolt_leading_ig = yes }
 		clear_saved_scope = action
 	}
-
-	every_interest_group = {
-		save_scope_as = purged_ig
-		if = {
-			limit = {
-				has_variable = bpm_action
-				bpm_ig_is_in_any_action = no
-			}
-			remove_variable = bpm_action
-		}
-		clear_saved_scope = purged_ig
-	}
 }
-
-bpm_ig_decide_strategy = {
-	ordered_in_global_list = {
-		variable = bpm_ig_strategies
-		position = 0
-		order_by = bpm_strategy_attraction
-
-		save_scope_as = selected_strategy
-	}
-
-	set_variable = {
-		name = bpm_ig_strategy
-		value = scope:selected_strategy
-	}
-
-	clear_saved_scope = selected_strategy
-}
-
 
 #=================== SELECT ACTION ===================
 
-
-# An IG is willing to join an action according to bpm_ig_willing_to_join_action
-
+# this = ig
+# scope:ig = this
+# scope:country
 bpm_ig_select_action = {
-	bpm_ig_find_preferred_action_type = yes
-	bpm_ig_leave_actions_if_no_preference = yes
-
-	bpm_ig_switch_to_selected_action = yes
-	bpm_ig_keep_or_upgrade_action = yes
-
-	bpm_ig_leave_other_actions = yes
-
-	clear_saved_scope = current_action
-	clear_saved_scope = selected_action_type
-}
-
-# scope:ig
-# saves scope:selected_action_type if any action has attraction > 0
-bpm_ig_find_preferred_action_type = {
-	# get what action type this IG is most attracted to
 	ordered_in_global_list = {
+		variable = bpm_coalition_actions
 		limit = {
 			bpm_ig_action_attraction > 0
 			bpm_ig_can_take_action = yes
 		}
-		variable = bpm_coalition_actions
-		position = 0
 		order_by = bpm_ig_action_attraction
-
+		position = 0
+		check_range_bounds = no
 		save_scope_as = selected_action_type
 	}
-}
-
-# scope:ig, scope:country
-bpm_ig_leave_actions_if_no_preference = {
 	if = {
-		limit = {
-			NOT = { exists = scope:selected_action_type }
-		}
-		scope:ig = { bpm_ig_leave_all_actions = yes }
-	}
-}
-
-# scope:ig, scope:country
-# saves scope:current_action
-bpm_ig_switch_to_selected_action = {
-	# if the IG wants to do the same action as currently
-	# we just do nothing
-	# if the IG wants to do a different action as currently
-	# we do the process for the IG doing that action
-	# if the IG doesn't want to do any action, we do nothing
-
-	if = {
-		limit = {
-			# if the IG is involved it must be in an action of a different type than the one it wants to do
-			# because otherwise we should just do nothing
-			exists = scope:selected_action_type
-			scope:country = { 
-				any_in_list = {
-					variable = bpm_active_actions
-					count = all
-					OR = {
-						NOT = { is_target_in_variable_list = {
-							name = bpm_actively_involved
-							target = scope:ig
-						} }
-						NOT = { var:bpm_action_type ?= scope:selected_action_type }
-					}
-				} 
+		limit = { exists = scope:selected_action_type }
+		scope:country = {
+			ordered_in_list = {
+				variable = bpm_active_actions
+				limit = { bpm_ig_would_switch_to_action = yes }
+				order_by = bpm_action_clout
+				position = 0
+				check_range_bounds = no
+				save_scope_as = chosen_action
 			}
 		}
-
-		bpm_ig_find_joinable_action = yes
-
 		if = {
+			limit = { exists = scope:chosen_action }
+			bpm_ig_enter_action = { ACTION = scope:chosen_action }
+			clear_saved_scope = chosen_action
+		}
+		else_if = {
 			limit = {
-				NOT = { exists = scope:chosen_action }
+				NOT = {
+					var:bpm_action ?= { var:bpm_action_type ?= scope:selected_action_type }
+				}
 			}
 			bpm_ig_create_selected_action = yes
 		}
-		else = {
-			bpm_ig_join_chosen_action = yes
-		}
+		clear_saved_scope = selected_action_type
+	}
+	else_if = {
+		limit = { has_variable = bpm_action }
+		remove_variable = bpm_action
 	}
 }
 
-# scope:ig, scope:country, scope:selected_action_type
-# saves scope:chosen_action if an existing action of that type is friendly enough to join
-bpm_ig_find_joinable_action = {
-	scope:country = {
-		ordered_in_list = {
-			variable = bpm_active_actions
-			limit = {
-				var:bpm_action_type ?= scope:selected_action_type
-				OR = {
-					bpm_action_is_single_instance = yes
-					bpm_ig_willing_to_join_action = yes
-				}
-			}
-			position = 0
-			order_by = bpm_total_action_clout
-			save_scope_as = chosen_action
-		}
+# this = ig
+bpm_ig_enter_action = {
+	set_variable = {
+		name = bpm_action
+		value = $ACTION$
 	}
+	$ACTION$ = { bpm_update_revolt_leading_ig = yes }
 }
 
-# scope:ig, scope:country, scope:selected_action_type
-# saves scope:current_action
-bpm_ig_keep_or_upgrade_action = {
-	if = {
-		limit = {
-			exists = scope:selected_action_type
-			NOT = { exists = scope:current_action }
-		}
-		scope:country = {
-			random_in_list = {
-				variable = bpm_active_actions
-				limit = {
-					var:bpm_action_type ?= scope:selected_action_type
-					is_target_in_variable_list = {
-						name = bpm_actively_involved
-						target = scope:ig
-					}
-				}
-				save_scope_as = current_action
-			}
-		}
-
-		if = {
-			limit = {
-				exists = scope:current_action
-			}
-			bpm_ig_find_bigger_joinable_action = yes
-
-			if = {
-				limit = {
-					exists = scope:chosen_action
-				}
-				clear_saved_scope = current_action
-				bpm_ig_join_chosen_action = yes
-			}
-		}
-	}
-}
-
-# scope:ig, scope:country, scope:selected_action_type, scope:current_action
-# saves scope:chosen_action as the action of the selected type with the highest total clout,
-# if it has more total clout than scope:current_action and the IG is willing to join it
-bpm_ig_find_bigger_joinable_action = {
-	scope:current_action = {
-		save_temporary_scope_value_as = {
-			name = current_action_clout
-			value = bpm_total_action_clout
-		}
-	}
-
-	scope:country = {
-		ordered_in_list = {
-			variable = bpm_active_actions
-			limit = {
-				NOT = { this = scope:current_action }
-				var:bpm_action_type ?= scope:selected_action_type
-				bpm_total_action_clout > scope:current_action_clout
-				bpm_ig_willing_to_join_action = yes
-			}
-			position = 0
-			order_by = bpm_total_action_clout
-
-			save_scope_as = chosen_action
-		}
-	}
-}
-
-# scope:ig, scope:country, scope:selected_action_type
-# saves scope:current_action
+# this = ig
+# scope:ig = this
+# scope:country
+# scope:selected_action_type
 bpm_ig_create_selected_action = {
-	scope:country = {
-		create_container = {
-			parent = scope:country
-			tags = { bpm_action }
-			save_scope_as = created_action
-		}
+	create_container = {
+		parent = scope:country
+		tags = { bpm_action }
+		save_scope_as = action
 	}
-
-	scope:created_action = {
+	scope:action = {
 		set_variable = {
 			name = bpm_action_type
 			value = scope:selected_action_type
 		}
-		set_variable = {
-			name = bpm_action_initiator
-			value = scope:ig
-		}
 	}
-
-	if = {
-		limit = { scope:selected_action_type = flag:bpm_action_revolt }
-		bpm_ig_rally_followers = yes
-	}
-	scope:ig = {
-		bpm_ig_enter_action = { ACTION = scope:created_action }
-	}
-	scope:created_action = {
-		bpm_update_revolt_leading_ig = yes
-	}
-
 	scope:country = {
 		add_to_variable_list = {
 			name = bpm_active_actions
-			target = scope:created_action
+			target = scope:action
 		}
 	}
-
 	if = {
-		limit = {
-			scope:selected_action_type = flag:bpm_action_take_over_rig
-			scope:country = {
-				NOT = { has_variable = bpm_take_over_rig_enacting }
+		limit = { scope:selected_action_type = flag:bpm_action_revolt }
+		scope:country = {
+			every_interest_group = {
+				limit = { bpm_ig_would_follow_founder = yes }
+				bpm_ig_enter_action = { ACTION = scope:action }
 			}
 		}
-		scope:country = {
+		bpm_revolt_plant_first_cell = yes
+	}
+	else_if = {
+		limit = { scope:selected_action_type = flag:bpm_action_take_over_rig }
+		scope:action = {
 			set_variable = {
-				name = bpm_proposed_ruling_ig
+				name = bpm_action_initiator
 				value = scope:ig
 			}
 		}
-	}
-
-	scope:created_action = {
-		save_scope_as = current_action
-	}
-
-	clear_saved_scope = created_action
-}
-
-# scope:ig, scope:chosen_action
-# saves scope:current_action
-bpm_ig_join_chosen_action = {
-	scope:ig = {
-		bpm_ig_enter_action = { ACTION = scope:chosen_action }
-	}
-	scope:chosen_action = {
-		bpm_update_revolt_leading_ig = yes
-	}
-
-	scope:chosen_action = {
-		save_scope_as = current_action
-	}
-
-	clear_saved_scope = chosen_action
-}
-
-# scope:ig, scope:country, scope:current_action (optional)
-bpm_ig_leave_other_actions = {
-	# An IG can only be actively involved in one action at a time
-	scope:country = {
-		every_in_list = {
-			variable = bpm_active_actions
+		if = {
 			limit = {
-				NOT = {
-					scope:current_action ?= this
-				}
-				is_target_in_variable_list = {
-					name = bpm_actively_involved
-					target = scope:ig
+				scope:country = {
+					NOT = { has_variable = bpm_take_over_rig_enacting }
 				}
 			}
-			remove_list_variable = {
-				name = bpm_actively_involved
-				target = scope:ig
+			scope:country = {
+				set_variable = {
+					name = bpm_proposed_ruling_ig
+					value = scope:ig
+				}
 			}
 		}
 	}
+	bpm_ig_enter_action = { ACTION = scope:action }
+	clear_saved_scope = action
 }
 
 #=================== DO ACTIONS ===================
@@ -476,19 +225,14 @@ bpm_do_action = {
 	}
 }
 
+# scope:country
+# scope:action
 bpm_delete_action_if_needed = {
 	if = {
 		limit = {
 			scope:action = {
 				OR = {
-					NOT = { has_variable_list = bpm_actively_involved }
-					AND = {
-						has_variable_list = bpm_actively_involved
-						variable_list_size = {
-							name = bpm_actively_involved
-							value = 0
-						}
-					}
+					bpm_action_has_members = no
 					bpm_action_lost_its_initiator = yes
 				}
 			}
@@ -504,9 +248,9 @@ bpm_destroy_action = {
 		limit = {
 			scope:action.var:bpm_action_type ?= flag:bpm_action_revolt
 		}
-		scope:action = {
-			every_in_list = {
-				variable = bpm_actively_involved
+		scope:country = {
+			every_interest_group = {
+				limit = { var:bpm_action ?= scope:action }
 				bpm_remove_revolution_setbacks = yes
 				add_modifier = {
 					name = bpm_recently_failed_revolt
@@ -522,7 +266,6 @@ bpm_destroy_action = {
 		}
 		scope:country = { bpm_expel_from_revolts = yes }
 		bpm_rival_government_falls = yes
-		bpm_clear_revolt_stuff = yes
 	}
 	bpm_remove_action = yes
 }
@@ -531,6 +274,10 @@ bpm_destroy_action = {
 # scope:action
 bpm_remove_action = {
 	scope:country = {
+		every_interest_group = {
+			limit = { var:bpm_action ?= scope:action }
+			remove_variable = bpm_action
+		}
 		remove_list_variable = {
 			name = bpm_active_actions
 			target = scope:action
@@ -540,20 +287,9 @@ bpm_remove_action = {
 		destroy_container = yes
 	}
 	if = {
-		limit = { scope:country = { is_player = yes } }
+		limit = { scope:country = { bpm_revolt_is_watched = yes } }
 		scope:country = { bpm_update_reach_lists = yes }
 	}
-}
-
-bpm_clear_revolt_stuff = {
-	scope:country = {
-		every_scope_state = {
-			remove_from_variable_map = {
-				name = bpm_revcells
-				key = scope:action
-			}
-		}
-	}	
 }
 
 #=================== RULING IG APPROVAL CACHE ===================

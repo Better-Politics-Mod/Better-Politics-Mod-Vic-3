@@ -1,27 +1,25 @@
 ﻿bpm_coalition_action_num = 68 # mai 68 never forget - we can win !
 bpm_rival_government_attraction = 2
 
-# this = flag
-# scope:ig
-bpm_strategy_attraction = {
+# this = action
+bpm_action_clout = {
 	value = 0
-	if = {
-		limit = {
-			this ?= flag:bpm_strategy_default
+	save_temporary_scope_as = clout_action
+	parent = {
+		every_interest_group = {
+			limit = { var:bpm_action ?= scope:clout_action }
+			add = ig_clout
 		}
-		add = 100
 	}
 }
 
-bpm_total_action_clout = {
-	every_in_list = {
-		variable = bpm_actively_involved
-		if = {
-			limit = {
-				NOT = { scope:ig = this }
-			}
-			add = ig_clout
-		}
+# this = ig
+bpm_ig_current_allies_clout = {
+	value = 0
+	if = {
+		limit = { exists = var:bpm_action }
+		value = var:bpm_action.bpm_action_clout
+		subtract = ig_clout
 	}
 }
 
@@ -63,15 +61,20 @@ bpm_revolt_rival_state_share = {
 # this = action
 # scope:ig
 bpm_revolt_join_laxity = {
-	value = bpm_total_action_clout
+	value = bpm_action_clout
 	divide = bpm_revolt_join_full_laxity_clout
 	add = {
 		value = bpm_revolt_rival_state_share
 		divide = bpm_revolt_join_full_laxity_state_share
 	}
-	add = {
-		value = scope:ig.bpm_ig_revolt_weak_months
-		divide = bpm_revolt_weak_max_months
+	if = {
+		limit = {
+			scope:ig.var:bpm_action ?= { has_variable = bpm_revolt_weak_months }
+		}
+		add = {
+			value = scope:ig.var:bpm_action.var:bpm_revolt_weak_months
+			divide = bpm_revolt_weak_max_months
+		}
 	}
 	max = 1
 }
@@ -94,28 +97,6 @@ bpm_revolt_founding_required_approval = {
 		divide = bpm_revolt_join_full_laxity_clout
 		max = 1
 		multiply = bpm_revolt_join_laxity_approval
-	}
-}
-
-# this = flag
-# scope:ig
-bpm_ig_movement_attraction = {
-	value = 0
-
-	if = {
-		limit = {
-			scope:ig.var:bpm_ig_strategy ?= flag:bpm_strategy_default
-		}
-		# for now just highest pressure movement is the one that gets the IG
-		value = "movement_pressure(scope:ig)"
-		if = {
-			limit = {
-				NOT = { any_influenced_interest_group = {
-					this ?= scope:ig
-				} }
-			}
-			multiply = 0
-		}
 	}
 }
 
@@ -179,27 +160,6 @@ bpm_ig_attraction_to_revolt = {
 		}
 	}
 }
-
-# this = ig
-bpm_ig_revolt_weak_months = {
-	value = 0
-	save_temporary_scope_as = bpm_weak_revolt_ig
-	owner = {
-		every_in_list = {
-			variable = bpm_active_actions
-			limit = {
-				var:bpm_action_type ?= flag:bpm_action_revolt
-				has_variable = bpm_revolt_weak_months
-				is_target_in_variable_list = {
-					name = bpm_actively_involved
-					target = scope:bpm_weak_revolt_ig
-				}
-			}
-			add = var:bpm_revolt_weak_months
-		}
-	}
-}
-
 
 # this = ig
 bpm_ig_attraction_to_take_down_coalition = {
@@ -363,7 +323,7 @@ bpm_take_over_rig_action_clout = {
 		limit = {
 			var:bpm_action_type ?= flag:bpm_action_take_over_rig
 		}
-		add = bpm_action_total_clout_gui
+		add = bpm_action_clout
 	}
 }
 
@@ -476,7 +436,7 @@ bpm_take_down_coalition_action_clout = {
 		limit = {
 			var:bpm_action_type ?= flag:bpm_action_take_down_coalition
 		}
-		add = bpm_action_total_clout_gui
+		add = bpm_action_clout
 	}
 }
 

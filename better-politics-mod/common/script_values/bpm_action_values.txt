@@ -28,52 +28,6 @@ bpm_number_of_states_with_cells = {
 	}
 }
 
-bpm_population_fraction = {
-	value = state_population
-	divide = owner.total_population
-}
-
-# info
-bpm_revolt_action_info_percent_population_polmov = {
-	save_temporary_scope_as = action
-	owner ?= {
-		every_scope_state = {
-			limit = {
-				state_region = {
-					bpm_has_revcell = yes
-				}
-			}
-			add = state_population
-		}
-		divide = total_population
-	}
-}
-
-# info
-bpm_revolt_action_info_percent_gdp_polmov = {
-	save_temporary_scope_as = action
-	owner ?= {
-		every_scope_state = {
-			limit = {
-				state_region = {
-					bpm_has_revcell = yes
-				}
-			}
-			add = gdp
-		}
-		divide = gdp
-	}
-}
-
-# this = action container
-bpm_action_total_clout_gui = {
-	value = 0
-	every_in_list = {
-		variable = bpm_actively_involved
-		add = ig_clout
-	}
-}
-
 bpm_revolt_map_cells_in_state = {
 	value = 0
 	state_region = {
@@ -101,28 +55,6 @@ bpm_revolt_map_cells_in_state = {
 			}
 			add = 1
 		}
-	}
-}
-
-# this = state
-# highest level of any revolutionary cell in this state (0 if none), used by the revolt JE widget
-bpm_revolt_map_max_cell_level = {
-	value = 0
-	if = {
-		limit = { bpm_revolt_map_cell_level = { lvl = 4 } }
-		value = 4
-	}
-	else_if = {
-		limit = { bpm_revolt_map_cell_level = { lvl = 3 } }
-		value = 3
-	}
-	else_if = {
-		limit = { bpm_revolt_map_cell_level = { lvl = 2 } }
-		value = 2
-	}
-	else_if = {
-		limit = { bpm_revolt_map_cell_level = { lvl = 1 } }
-		value = 1
 	}
 }
 
@@ -176,18 +108,6 @@ bpm_revolt_formation_clout = {
 		every_interest_group = {
 			limit = { bpm_ig_would_follow_founder = yes }
 			add = ig_clout
-		}
-	}
-}
-
-# this = action
-bpm_revolt_action_clout = {
-	value = 0
-	every_in_list = {
-		variable = bpm_actively_involved
-		add = {
-			value = ig_clout
-			multiply = 100
 		}
 	}
 }
@@ -302,18 +222,14 @@ bpm_reach_administrator_factor = {
 bpm_reach_local_clout_share = {
 	value = 0
 	save_temporary_scope_as = reach_state
-	scope:action = {
-		every_in_list = {
-			variable = bpm_actively_involved
-			save_temporary_scope_as = reach_ig_type
-			scope:reach_state.owner = {
-				every_interest_group = {
-					limit = { is_same_interest_group_type = scope:reach_ig_type }
-					save_temporary_scope_as = reach_ig
-					scope:reach_state = {
-						add = "ig_state_pol_strength_share(scope:reach_ig)"
-					}
-				}
+	owner = {
+		every_interest_group = {
+			limit = {
+				bpm_ig_backs_action = yes
+			}
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
 			}
 		}
 	}
@@ -437,24 +353,18 @@ bpm_reach_radical_proletarian_share = {
 bpm_reach_urban_clout_share = {
 	value = 0
 	save_temporary_scope_as = reach_state
-	scope:action = {
-		every_in_list = {
-			variable = bpm_actively_involved
+	owner = {
+		every_interest_group = {
 			limit = {
 				OR = {
 					is_interest_group_type = ig_trade_unions
 					is_interest_group_type = ig_intelligentsia
 				}
+				bpm_ig_backs_action = yes
 			}
-			save_temporary_scope_as = reach_ig_type
-			scope:reach_state.owner = {
-				every_interest_group = {
-					limit = { is_same_interest_group_type = scope:reach_ig_type }
-					save_temporary_scope_as = reach_ig
-					scope:reach_state = {
-						add = "ig_state_pol_strength_share(scope:reach_ig)"
-					}
-				}
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
 			}
 		}
 	}
@@ -465,24 +375,18 @@ bpm_reach_urban_clout_share = {
 bpm_reach_rural_clout_share = {
 	value = 0
 	save_temporary_scope_as = reach_state
-	scope:action = {
-		every_in_list = {
-			variable = bpm_actively_involved
+	owner = {
+		every_interest_group = {
 			limit = {
 				OR = {
 					is_interest_group_type = ig_rural_folk
 					is_interest_group_type = ig_landowners
 				}
+				bpm_ig_backs_action = yes
 			}
-			save_temporary_scope_as = reach_ig_type
-			scope:reach_state.owner = {
-				every_interest_group = {
-					limit = { is_same_interest_group_type = scope:reach_ig_type }
-					save_temporary_scope_as = reach_ig
-					scope:reach_state = {
-						add = "ig_state_pol_strength_share(scope:reach_ig)"
-					}
-				}
+			save_temporary_scope_as = reach_ig
+			scope:reach_state = {
+				add = "ig_state_pol_strength_share(scope:reach_ig)"
 			}
 		}
 	}
@@ -740,15 +644,6 @@ bpm_reach_state_religion_bonus = {
 		}
 		value = bpm_reach_state_religion_share
 		multiply = modifier:state_bpm_reach_state_religion_mult
-	}
-}
-
-# this = state
-bpm_reach_centralization_bonus = {
-	value = modifier:state_bpm_reach_non_capital_mult
-	if = {
-		limit = { is_capital = yes }
-		value = modifier:state_bpm_reach_capital_mult
 	}
 }
 
@@ -1024,23 +919,11 @@ bpm_state_reach = {
 # scope:action
 # 1: 0-20, 2: 21-40, 3: 41-60, 4: 61-80, 5: 81-100
 bpm_state_reach_category = {
-	value = 5
-	if = {
-		limit = { bpm_state_reach <= 20 }
-		value = 1
-	}
-	else_if = {
-		limit = { bpm_state_reach <= 40 }
-		value = 2
-	}
-	else_if = {
-		limit = { bpm_state_reach <= 60 }
-		value = 3
-	}
-	else_if = {
-		limit = { bpm_state_reach <= 80 }
-		value = 4
-	}
+	value = bpm_state_reach
+	divide = 20
+	ceiling = yes
+	min = 1
+	max = 5
 }
 
 # this = state
@@ -1092,17 +975,10 @@ bpm_revolt_total_clout = {
 	every_in_list = {
 		variable = bpm_active_actions
 		limit = { var:bpm_action_type ?= flag:bpm_action_revolt }
-		add = bpm_revolt_action_clout
-	}
-}
-
-# this = country
-# number of states with at least one revolutionary cell, used by the revolt JE widget
-bpm_revolt_states_with_cells = {
-	value = 0
-	every_scope_state = {
-		limit = { bpm_revolt_map_cells_in_state > 0 }
-		add = 1
+		add = {
+			value = bpm_action_clout
+			multiply = 100
+		}
 	}
 }
 

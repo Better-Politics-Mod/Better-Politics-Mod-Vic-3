@@ -25,7 +25,7 @@ bpm_ig_is_eligible_for_revolt = {
 		text = bpm_can_join_revolt_turmoil_tt
 		OR = {
 			owner = { bpm_can_revolt_country = yes }
-			bpm_ig_in_revolt_with_cells = yes
+			bpm_ig_is_in_action_of_type = { TYPE = bpm_action_revolt }
 		}
 	}
 }
@@ -114,14 +114,35 @@ bpm_action_is_single_instance = {
 # this = action
 bpm_action_lost_its_initiator = {
 	var:bpm_action_type ?= flag:bpm_action_take_over_rig
-	OR = {
-		NOT = { exists = var:bpm_action_initiator }
-		NOT = {
-			is_target_in_variable_list = {
-				name = bpm_actively_involved
-				target = var:bpm_action_initiator
-			}
+	save_temporary_scope_as = initiated_action
+	NOT = {
+		var:bpm_action_initiator ?= { var:bpm_action ?= scope:initiated_action }
+	}
+}
+
+# this = action
+bpm_action_has_members = {
+	save_temporary_scope_as = checked_action
+	parent = {
+		any_interest_group = { var:bpm_action ?= scope:checked_action }
+	}
+}
+
+# this = action
+# scope:ig
+# scope:selected_action_type
+bpm_ig_would_switch_to_action = {
+	var:bpm_action_type ?= scope:selected_action_type
+	NOT = { scope:ig.var:bpm_action ?= this }
+	trigger_if = {
+		limit = {
+			scope:ig.var:bpm_action ?= { var:bpm_action_type ?= scope:selected_action_type }
 		}
+		bpm_action_clout > scope:ig.bpm_ig_current_allies_clout
+	}
+	OR = {
+		bpm_action_is_single_instance = yes
+		bpm_ig_willing_to_join_action = yes
 	}
 }
 
@@ -163,31 +184,12 @@ bpm_ig_faces_other_take_over_rig = {
 
 # this = ig
 bpm_ig_is_in_action_of_type = {
-	save_temporary_scope_as = bpm_action_member_ig
-	owner = {
-		any_in_list = {
-			variable = bpm_active_actions
-			var:bpm_action_type ?= flag:$TYPE$
-			is_target_in_variable_list = {
-				name = bpm_actively_involved
-				target = scope:bpm_action_member_ig
-			}
-		}
-	}
+	var:bpm_action ?= { var:bpm_action_type ?= flag:$TYPE$ }
 }
 
 # this = ig
 bpm_ig_is_in_any_action = {
-	save_temporary_scope_as = bpm_action_member_ig
-	owner = {
-		any_in_list = {
-			variable = bpm_active_actions
-			is_target_in_variable_list = {
-				name = bpm_actively_involved
-				target = scope:bpm_action_member_ig
-			}
-		}
-	}
+	exists = var:bpm_action
 }
 
 # this = country

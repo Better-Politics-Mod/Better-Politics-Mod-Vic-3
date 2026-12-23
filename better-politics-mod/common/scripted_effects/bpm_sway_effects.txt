@@ -52,35 +52,35 @@ bpm_select_ig_for_sway = {
 		if = {
 			limit = { var:bpm_sway_sponsor ?= scope:ig }
 			remove_variable = bpm_sway_sponsor
-			if = {
-				limit = { has_variable = bpm_sway_target }
-				remove_variable = bpm_sway_target
-			}
+			remove_variable = bpm_sway_target
 		}
 		else_if = {
 			limit = { var:bpm_sway_target ?= scope:ig }
 			remove_variable = bpm_sway_target
 		}
 		else_if = {
-			limit = {
-				has_variable = bpm_sway_selected
-				NOT = { has_variable = bpm_sway_sponsor }
-			}
-			set_variable = { name = bpm_sway_sponsor value = scope:ig }
+			limit = { has_variable = bpm_sway_sponsor }
+			set_variable = { name = bpm_sway_target value = scope:ig }
 		}
 		else_if = {
 			limit = { has_variable = bpm_sway_selected }
-			set_variable = { name = bpm_sway_target value = scope:ig }
+			set_variable = { name = bpm_sway_sponsor value = scope:ig }
 		}
 	}
 }
 
 # this = country
-bpm_preview_selected_sway = {
+bpm_save_selected_sway_scopes = {
 	currently_enacting_law = { save_scope_as = law }
 	var:bpm_sway_selected = { save_scope_as = sway }
 	var:bpm_sway_sponsor = { save_scope_as = sponsor }
+	var:bpm_sway_target ?= { save_scope_as = target }
 	scope:law = { bpm_sway_predict_amendment_effect = yes }
+}
+
+# this = country
+bpm_preview_selected_sway = {
+	bpm_save_selected_sway_scopes = yes
 	if = {
 		limit = { exists = scope:predicted_amendment }
 		custom_tooltip = BPM_SWAY_PREDICTED_AMENDMENT
@@ -89,16 +89,9 @@ bpm_preview_selected_sway = {
 
 # this = country
 bpm_play_selected_sway = {
-	currently_enacting_law = { save_scope_as = law }
-	var:bpm_sway_selected = { save_scope_as = sway }
-	var:bpm_sway_sponsor = { save_scope_as = sponsor }
-	var:bpm_sway_target = { save_scope_as = target }
-	scope:law = { bpm_sway_predict_amendment_effect = yes }
+	bpm_save_selected_sway_scopes = yes
 	hidden_effect = { bpm_apply_sway_stance_changes = yes }
-	if = {
-		limit = { exists = scope:predicted_amendment }
-		scope:predicted_amendment = { save_scope_as = amendment_candidate }
-	}
+	scope:predicted_amendment ?= { save_scope_as = amendment_candidate }
 	bpm_sway_on_confirm = yes
 	hidden_effect = {
 		bpm_record_played_sway = yes
@@ -142,17 +135,13 @@ bpm_record_played_sway = {
 
 # this = country
 bpm_run_passing_effects_of_sways = {
-	if = {
-		limit = { has_variable_list = bpm_played_sways }
-		save_scope_as = sway_country
-		currently_enacting_law = { save_scope_as = law }
-		every_in_list = {
-			variable = bpm_played_sways
-			var:bpm_sway_type = { save_scope_as = sway }
-			var:bpm_sway_sponsor = { save_scope_as = sponsor }
-			var:bpm_sway_target = { save_scope_as = target }
-			scope:sway_country = { bpm_sway_passing_effects = yes }
-		}
+	currently_enacting_law = { save_scope_as = law }
+	every_in_list = {
+		variable = bpm_played_sways
+		var:bpm_sway_type = { save_scope_as = sway }
+		var:bpm_sway_sponsor = { save_scope_as = sponsor }
+		var:bpm_sway_target = { save_scope_as = target }
+		prev = { bpm_sway_passing_effects = yes }
 	}
 }
 

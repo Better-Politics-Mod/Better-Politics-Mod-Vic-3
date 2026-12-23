@@ -602,7 +602,8 @@ bpm_ig_coalition_formation_support = {
 	}
 }
 
-bpm_ig_law_support_total_value = {
+# this = ig
+bpm_ig_law_support_unclamped_value = {
 	value = 0
 
 	if = {
@@ -674,18 +675,25 @@ bpm_ig_law_support_total_value = {
 		add = bpm_ig_law_support_value
 	}
 	
+	if = {
+		limit = { exists = scope:amendment_candidate }
+		scope:amendment_candidate = { save_temporary_scope_as = outer_amendment_candidate }
+	}
 	add = {
 		value = 0
 		save_temporary_scope_as = amendment_ig
 		scope:law = {
 			every_scope_amendment = {
-				type = { save_temporary_scope_as = amendment_candidate }
+				this.type = { save_temporary_scope_as = amendment_candidate }
 				scope:amendment_ig = { add = bpm_ig_amendment_support_value }
 			}
 		}
 		desc = "bpm_ig_from_amendments"
 	}
-
+	if = {
+		limit = { exists = scope:outer_amendment_candidate }
+		scope:outer_amendment_candidate = { save_temporary_scope_as = amendment_candidate }
+	}
 
 	if = {
 		limit = {
@@ -697,12 +705,15 @@ bpm_ig_law_support_total_value = {
 			desc = "bpm_ig_law_support_from_sways"
 		}
 	}
+}
+
+# this = ig
+bpm_ig_law_support_total_value = {
+	value = 0
+	add = bpm_ig_law_support_unclamped_value
 
 	if = {
-		limit = {
-			scope:law.type = law_type:law_repeatable_special_form_coalition
-			bpm_ig_always_opposes_coalition = yes
-		}
+		limit = { bpm_ig_refuses_enacting_coalition = yes }
 		max = {
 			value = -1
 			desc = "bpm_ig_always_refuses_coalition"

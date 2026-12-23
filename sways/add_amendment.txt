@@ -5,8 +5,8 @@ add_amendment_sway = {
 	amendment_selection = {
 		# this means any_possible_amendment_type (for the target check) & ordered_possible_amendment_type (for the selection)
 		from = possible_amendment_type
-		# this = ig (sponsor), scope:amendment_candidate = amendment_type, scope:target = ig (target)
-		# weight must be > 0
+		# this = ig (sponsor), scope:amendment_candidate = amendment_type
+		# weight must be > 0 (for this amendment to be possible, if it's <0 it's considered impossible)
 		weight = {
 			value = bpm_ig_amendment_stance_value
 			add = {
@@ -17,7 +17,9 @@ add_amendment_sway = {
 	}
 	
 	possible = {
-		always = yes
+		currently_enacting_law ?= {
+			any_possible_amendment_type = { bpm_amendment_is_sway_candidate = yes }
+		}
 	}
 
 	weight = {
@@ -27,16 +29,47 @@ add_amendment_sway = {
 	# whether an IG can be the sponsor of this sway
 	# this = ig
 	would_sponsor = {
-		bpm_ig_can_vote_on_law = yes
-		bpm_ig_law_support_total_value >= 2
+		OR = {
+			custom_tooltip = {
+				text = BPM_SWAY_REQ_CAN_VOTE
+				bpm_ig_can_vote_on_law = yes
+			}
+			custom_tooltip = {
+				text = BPM_SWAY_REQ_IS_DECREER
+				bpm_ig_enactment_is_edict_and_ig_is_decreer = yes
+			}
+		}
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_STRONG_SUPPORT
+			bpm_ig_law_support_total_value >= 2
+		}
 	}
 	would_sponsor_amendment_check = yes
 
 	# this = ig, scope:amendment_candidate = amendment_type
 	can_be_target = {
-		bpm_ig_can_vote_on_law = yes
-		bpm_ig_law_support_total_value < 2
-		bpm_ig_amendment_stance_value > 0
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_CAN_VOTE
+			bpm_ig_can_vote_on_law = yes
+		}
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_NO_STRONG_SUPPORT
+			bpm_ig_law_support_total_value < 2
+		}
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_LIKES_AMENDMENT
+			bpm_ig_amendment_stance_value > 0
+		}
+	}
+
+	# this = country, scope:amendment_candidate = amendment_type, scope:sponsor = ig, scope:target = ig
+	on_confirm = {
+		currently_enacting_law ?= {
+			add_amendment = {
+                type = scope:amendment_candidate
+                sponsor = scope:sponsor
+            }
+		}
 	}
 
 }

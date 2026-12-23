@@ -1,0 +1,83 @@
+﻿bpm_sway_hand_size = 3
+
+# this = amendment_type, scope:law, scope:sway, scope:sponsor
+bpm_amendment_sway_weight = {
+	value = 0
+	save_temporary_scope_as = amendment_candidate
+	scope:sponsor = { add = bpm_sway_amendment_weight }
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_ig_law_support_with_sway_value = {
+	value = 0
+	if = {
+		limit = { exists = scope:predicted_amendment }
+		scope:predicted_amendment = { save_temporary_scope_as = amendment_candidate }
+		add = {
+			value = bpm_ig_amendment_support_value
+			if = {
+				limit = {
+					scope:law = { has_amendment = scope:predicted_amendment }
+				}
+				multiply = -1
+			}
+		}
+	}
+	add = bpm_sway_stance_change
+	add = bpm_ig_law_support_unclamped_value
+	if = {
+		limit = { bpm_ig_refuses_enacting_coalition = yes }
+		max = -1
+	}
+	min = -2
+	max = 2
+}
+
+# this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_country_yea_votes_with_sway = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			bpm_ig_can_vote_on_law = yes
+			bpm_ig_law_support_with_sway_value > 0
+		}
+		add = bpm_ig_vote_weight
+	}
+	divide = bpm_country_voting_clout
+}
+
+# this = country
+bpm_selected_sway_scopes = {
+	value = 0
+	currently_enacting_law = { save_temporary_scope_as = law }
+	var:bpm_sway_selected = { save_temporary_scope_as = sway }
+	var:bpm_sway_sponsor = { save_temporary_scope_as = sponsor }
+	var:bpm_sway_target ?= { save_temporary_scope_as = target }
+	scope:law = { add = bpm_sway_predict_amendment }
+	if = {
+		limit = { exists = scope:predicted_amendment }
+		scope:predicted_amendment = { save_temporary_scope_as = amendment_candidate }
+	}
+}
+
+# this = country
+bpm_selected_sway_yea_votes = {
+	value = bpm_selected_sway_scopes
+	add = bpm_country_yea_votes_with_sway
+}
+
+# this = ig
+bpm_ig_selected_sway_support_change = {
+	value = owner.bpm_selected_sway_scopes
+	add = bpm_ig_law_support_with_sway_value
+	subtract = bpm_ig_law_support_total_value
+}
+
+# this = ig
+bpm_ig_selected_sway_target_value = {
+	value = owner.bpm_selected_sway_scopes
+	if = {
+		limit = { bpm_sway_can_be_target = yes }
+		add = 1
+	}
+}

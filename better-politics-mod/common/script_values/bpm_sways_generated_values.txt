@@ -1,0 +1,95 @@
+﻿# this = country, scope:law
+add_amendment_sway_weight = {
+	value = 1
+}
+
+# this = country, scope:law
+remove_amendment_sway_weight = {
+	value = 1
+}
+
+# this = ig (sponsor), scope:law, scope:amendment_candidate
+add_amendment_sway_amendment_weight = {
+	value = bpm_ig_amendment_stance_value
+	add = {
+		value = owner.bpm_predicted_support_change_from_amendment
+		multiply = bpm_amendment_concessiveness_from_level
+	}
+}
+
+# this = ig (sponsor), scope:law, scope:amendment_candidate
+remove_amendment_sway_amendment_weight = {
+	value = bpm_ig_amendment_stance_value
+	multiply = -1
+	add = {
+		value = owner.bpm_predicted_support_change_from_removing_amendment
+		multiply = bpm_amendment_concessiveness_from_level
+	}
+}
+
+# this = ig (sponsor), scope:law, scope:sway, scope:amendment_candidate
+bpm_sway_amendment_weight = {
+	value = 0
+	if = {
+		limit = {
+			scope:sway = flag:add_amendment_sway
+		}
+		add = add_amendment_sway_amendment_weight
+	}
+	if = {
+		limit = {
+			scope:sway = flag:remove_amendment_sway
+		}
+		add = remove_amendment_sway_amendment_weight
+	}
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:target
+bpm_sway_stance_change = {
+	value = 0
+}
+
+# this = law, scope:law, scope:sway, scope:sponsor
+bpm_sway_predict_amendment = {
+	value = 0
+	if = {
+		limit = {
+			scope:sway = flag:add_amendment_sway
+		}
+		ordered_possible_amendment_type = {
+			limit = {
+				bpm_amendment_is_sway_candidate = yes
+			}
+			order_by = bpm_amendment_sway_weight
+			position = 0
+			check_range_bounds = no
+			if = {
+				limit = {
+					bpm_amendment_sway_weight > 0
+				}
+				save_temporary_scope_as = predicted_amendment
+			}
+		}
+	}
+	if = {
+		limit = {
+			scope:sway = flag:remove_amendment_sway
+		}
+		ordered_scope_amendment = {
+			limit = {
+				bpm_amendment_is_sway_removal_candidate = yes
+			}
+			order_by = type.bpm_amendment_sway_weight
+			position = 0
+			check_range_bounds = no
+			if = {
+				limit = {
+					type.bpm_amendment_sway_weight > 0
+				}
+				this.type = {
+					save_temporary_scope_as = predicted_amendment
+				}
+			}
+		}
+	}
+}

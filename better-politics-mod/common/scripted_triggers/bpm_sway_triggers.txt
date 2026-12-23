@@ -1,0 +1,127 @@
+﻿# this = amendment_type, scope:law
+bpm_amendment_is_sway_candidate = {
+	save_temporary_scope_as = checked_amendment
+	bpm_amendment_banned_from_enactment = no
+	scope:law = {
+		bpm_law_gets_enactment_amendments = yes
+		NOT = { has_amendment = scope:checked_amendment }
+	}
+	bpm_amendment_has_rival_on_law = no
+}
+
+# this = amendment
+bpm_amendment_is_sway_removal_candidate = {
+	bpm_amendment_can_be_repealed = yes
+	type = { bpm_amendment_banned_from_enactment = no }
+}
+
+# this = ig, scope:law, scope:sway
+bpm_ig_can_sponsor_sway = {
+	save_temporary_scope_as = sponsor
+	bpm_sway_would_sponsor = yes
+	trigger_if = {
+		limit = { bpm_sway_needs_amendment = yes }
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_HAS_AMENDMENT
+			bpm_sway_has_amendment_candidate = yes
+		}
+	}
+}
+
+# this = ig
+bpm_ig_can_sponsor_selected_sway = {
+	owner = {
+		currently_enacting_law = { save_temporary_scope_as = law }
+		var:bpm_sway_selected = { save_temporary_scope_as = sway }
+	}
+	bpm_ig_can_sponsor_sway = yes
+}
+
+# this = ig
+bpm_ig_is_nonvoting_sponsor_of_selected_sway = {
+	is_marginal = no
+	bpm_interest_group_is_activated = yes
+	owner = {
+		enacting_any_law = yes
+		has_variable = bpm_sway_selected
+		currently_enacting_law = { save_temporary_scope_as = law }
+		var:bpm_sway_selected = { save_temporary_scope_as = sway }
+	}
+	bpm_ig_can_vote_on_law = no
+	trigger_if = {
+		limit = {
+			owner = { has_variable = bpm_sway_sponsor }
+		}
+		owner.var:bpm_sway_sponsor = this
+	}
+	trigger_else = {
+		OR = {
+			bpm_ig_enactment_is_edict_and_ig_is_decreer = yes
+			bpm_sway_would_sponsor = yes
+		}
+	}
+}
+
+# this = ig
+bpm_ig_can_be_target_of_selected_sway = {
+	NOT = { owner.var:bpm_sway_sponsor = this }
+	bpm_ig_selected_sway_target_value > 0
+}
+
+# this = ig
+bpm_ig_is_selectable_for_sway = {
+	trigger_if = {
+		limit = {
+			owner = { NOT = { has_variable = bpm_sway_selected } }
+		}
+		always = yes
+	}
+	trigger_else_if = {
+		limit = {
+			owner = { NOT = { has_variable = bpm_sway_sponsor } }
+		}
+		bpm_ig_can_sponsor_selected_sway = yes
+	}
+	trigger_else_if = {
+		limit = {
+			OR = {
+				owner.var:bpm_sway_sponsor = this
+				owner.var:bpm_sway_target ?= this
+			}
+		}
+		always = yes
+	}
+	trigger_else = {
+		bpm_ig_can_be_target_of_selected_sway = yes
+	}
+}
+
+# this = country
+bpm_selected_sway_can_be_played = {
+	enacting_any_law = yes
+	has_variable = bpm_sway_selected
+	has_variable = bpm_sway_sponsor
+	has_variable = bpm_sway_target
+	var:bpm_sway_sponsor = { bpm_ig_can_sponsor_selected_sway = yes }
+	var:bpm_sway_target = { bpm_ig_can_be_target_of_selected_sway = yes }
+}
+
+# this = ig
+bpm_ig_meets_selected_sway_requirements = {
+	trigger_if = {
+		limit = {
+			owner = { NOT = { has_variable = bpm_sway_sponsor } }
+		}
+		bpm_ig_can_sponsor_selected_sway = yes
+	}
+	trigger_else = {
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_NOT_SPONSOR
+			NOT = { owner.var:bpm_sway_sponsor = this }
+		}
+		trigger_if = {
+			limit = { owner.bpm_selected_sway_scopes = 0 }
+			bpm_sway_can_be_target = yes
+		}
+	}
+}

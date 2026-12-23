@@ -1,0 +1,156 @@
+﻿# this = country, scope:law, scope:sponsor, scope:target, scope:amendment_candidate
+add_amendment_sway_on_confirm = {
+	currently_enacting_law ?= {
+		add_amendment = {
+			type = scope:amendment_candidate
+			sponsor = scope:sponsor
+		}
+	}
+}
+
+# this = country, scope:law, scope:sponsor, scope:target, scope:amendment_candidate
+remove_amendment_sway_on_confirm = {
+	currently_enacting_law ?= {
+		random_scope_amendment = {
+			limit = {
+				scope:amendment_candidate = type
+			}
+			remove_amendment = yes
+		}
+	}
+}
+
+# this = country, scope:law
+bpm_draw_sway = {
+	random_list = {
+		1 = {
+			trigger = {
+				NOT = {
+					is_target_in_variable_list = {
+						name = bpm_sway_hand
+						target = flag:add_amendment_sway
+					}
+				}
+				add_amendment_sway_possible = yes
+			}
+			modifier = {
+				value = add_amendment_sway_weight
+			}
+			add_to_variable_list = {
+				name = bpm_sway_hand
+				target = flag:add_amendment_sway
+			}
+		}
+		1 = {
+			trigger = {
+				NOT = {
+					is_target_in_variable_list = {
+						name = bpm_sway_hand
+						target = flag:remove_amendment_sway
+					}
+				}
+				remove_amendment_sway_possible = yes
+			}
+			modifier = {
+				value = remove_amendment_sway_weight
+			}
+			add_to_variable_list = {
+				name = bpm_sway_hand
+				target = flag:remove_amendment_sway
+			}
+		}
+	}
+}
+
+# this = country, scope:law
+bpm_discard_impossible_sways = {
+	if = {
+		limit = {
+			is_target_in_variable_list = {
+				name = bpm_sway_hand
+				target = flag:add_amendment_sway
+			}
+			add_amendment_sway_possible = no
+		}
+		remove_list_variable = {
+			name = bpm_sway_hand
+			target = flag:add_amendment_sway
+		}
+	}
+	if = {
+		limit = {
+			is_target_in_variable_list = {
+				name = bpm_sway_hand
+				target = flag:remove_amendment_sway
+			}
+			remove_amendment_sway_possible = no
+		}
+		remove_list_variable = {
+			name = bpm_sway_hand
+			target = flag:remove_amendment_sway
+		}
+	}
+}
+
+# this = law, scope:law, scope:sway, scope:sponsor
+bpm_sway_predict_amendment_effect = {
+	if = {
+		limit = {
+			scope:sway = flag:add_amendment_sway
+		}
+		ordered_possible_amendment_type = {
+			limit = {
+				bpm_amendment_is_sway_candidate = yes
+			}
+			order_by = bpm_amendment_sway_weight
+			position = 0
+			check_range_bounds = no
+			if = {
+				limit = {
+					bpm_amendment_sway_weight > 0
+				}
+				save_temporary_scope_as = predicted_amendment
+			}
+		}
+	}
+	if = {
+		limit = {
+			scope:sway = flag:remove_amendment_sway
+		}
+		ordered_scope_amendment = {
+			limit = {
+				bpm_amendment_is_sway_removal_candidate = yes
+			}
+			order_by = type.bpm_amendment_sway_weight
+			position = 0
+			check_range_bounds = no
+			if = {
+				limit = {
+					type.bpm_amendment_sway_weight > 0
+				}
+				this.type = {
+					save_temporary_scope_as = predicted_amendment
+				}
+			}
+		}
+	}
+}
+
+# this = country, scope:law, scope:sway, scope:sponsor, scope:target
+bpm_sway_passing_effects = {}
+
+# this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:amendment_candidate
+bpm_sway_on_confirm = {
+	if = {
+		limit = {
+			scope:sway = flag:add_amendment_sway
+		}
+		add_amendment_sway_on_confirm = yes
+	}
+	if = {
+		limit = {
+			scope:sway = flag:remove_amendment_sway
+		}
+		remove_amendment_sway_on_confirm = yes
+	}
+}

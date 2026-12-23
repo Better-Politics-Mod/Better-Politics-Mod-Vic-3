@@ -1,3 +1,7 @@
+@sway_update_rate = 4
+@sway_text_width = 225
+@enactment_amendments_width = 380
+
 types politics_panel_types
 {
 	type politics_panel = fullscreen_block_window {
@@ -852,7 +856,16 @@ types politics_panel_types
 						}
 					}
 				}
+				widget = {size = {5 5}}
+				bpm_sway_nonvoting_sponsors = {}
 				expand = {}
+			}
+			expand = {}
+			bpm_sway_selection_panel = {
+				layoutpolicy_vertical = expanding
+			}
+			bpm_enactment_amendments_panel = {
+				layoutpolicy_vertical = expanding
 			}
 			expand = {}
 			vbox = {
@@ -1501,14 +1514,22 @@ types politics_panel_types
 
 	type enactment_interest_group_button = button {
 		using = default_button
-		enabled = "[GetScriptedGui('enactment_can_sway').IsValid(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
-		onclick = "[GetScriptedGui('enactment_sway_ig').Execute(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+		max_update_rate = @sway_update_rate
+		enabled = "[GetScriptedGui('bpm_sway_select_ig').IsValid(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+		onclick = "[GetScriptedGui('bpm_sway_select_ig').Execute(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
 
 		block "size" {
 			size = { 556 44 }
 		}
 
-		tooltip = "INTEREST_GROUP_LAW_SUPPORT_FACTORS_TT"
+		tooltip = "BPM_SWAY_IG_TT"
+
+		icon = {
+			visible = "[GetScriptedGui('bpm_sway_ig_is_selected').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+			size = { 100% 100% }
+			using = highlighted_square_selection
+			alwaystransparent = yes
+		}
 
 		hbox = {
 			layoutpolicy_horizontal = expanding
@@ -1570,16 +1591,30 @@ types politics_panel_types
 
 			### CLOUT
 			vbox = {
+				block "clout_visibility" {}
 				layoutpolicy_vertical = preferred
 
 				expand = {}
 
-				textbox = {
-					layoutpolicy_horizontal = preferred
-					size = { 0 20 }
-					align = right|nobaseline
-					margin_right = 2
-					raw_text = "#b [InterestGroup.MakeScope.ScriptValue('bpm_ig_voting_clout_percent')|%1]#!"
+				hbox = {
+					layoutpolicy_horizontal = expanding
+
+					textbox = {
+						visible = "[GetScriptedGui('bpm_sway_ig_support_changes').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+						size = { 60 20 }
+						align = left|nobaseline
+						text = "BPM_SWAY_IG_SUPPORT_CHANGE"
+						tooltip = "BPM_SWAY_IG_SUPPORT_CHANGE_TT"
+					}
+
+					expand = {}
+
+					textbox = {
+						size = { 70 20 }
+						align = right|nobaseline
+						margin_right = 2
+						raw_text = "#b [InterestGroup.MakeScope.ScriptValue('bpm_ig_voting_clout_percent')|%1]#!"
+					}
 				}
 
 				bar_horizontal = {
@@ -1607,6 +1642,295 @@ types politics_panel_types
 		}
 	}
 
+	type bpm_sway_nonvoting_sponsors = vbox {
+		visible = "[GetScriptedGui('bpm_sway_has_nonvoting_sponsors').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+		max_update_rate = @sway_update_rate
+		layoutpolicy_horizontal = expanding
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			margin_bottom = 2
+			margin_left = 30
+			spacing = 5
+			tooltip = "BPM_SWAY_NONVOTING_SPONSORS_TT"
+
+			background = {
+				using = default_header_bg
+				margin = { 0 5 }
+
+				modify_texture = {
+					texture = "gfx/interface/masks/fade_horizontal_center.dds"
+					blend_mode = alphamultiply
+				}
+			}
+
+			textbox = {
+				autoresize = yes
+				default_format = "#header"
+				align = nobaseline
+				using = right_click_menu_title_margin_left
+				text = "BPM_SWAY_NONVOTING_SPONSORS_HEADER"
+			}
+
+			expand = {}
+		}
+
+		vbox = {
+			max_width = 556
+			layoutpolicy_horizontal = expanding
+			datamodel = "[AccessPlayer.AccessAllInterestGroups]"
+			item = {
+				enactment_interest_group_button = {
+					visible = "[GetScriptedGui('bpm_sway_ig_is_nonvoting_sponsor').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).End)]"
+					blockoverride "clout_visibility" {
+						visible = no
+					}
+				}
+			}
+		}
+	}
+
+	type bpm_sway_selection_panel = vbox {
+		visible = "[GetScriptedGui('bpm_sway_deselect').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+		max_update_rate = @sway_update_rate
+		spacing = 10
+
+		bpm_sway_card = {
+			datacontext = "[GetPlayer.MakeScope.Var('bpm_sway_selected')]"
+			tooltip = "BPM_SWAY_RETURN_TO_HAND"
+			blockoverride "onclick" {
+				onclick = "[GetScriptedGui('bpm_sway_deselect').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+			}
+		}
+
+		textbox = {
+			minimumsize = { @sway_text_width -1 }
+			maximumsize = { @sway_text_width -1 }
+			autoresize = yes
+			multiline = yes
+			align = hcenter|nobaseline
+			default_format = "#instruction"
+			text = "BPM_SWAY_INSTRUCTION"
+		}
+
+		textbox = {
+			visible = "[GetPlayer.MakeScope.Var('bpm_sway_sponsor').IsSet]"
+			minimumsize = { @sway_text_width -1 }
+			maximumsize = { @sway_text_width -1 }
+			autoresize = yes
+			multiline = yes
+			align = hcenter|nobaseline
+			text = "BPM_SWAY_SPONSOR"
+		}
+
+		textbox = {
+			visible = "[GetPlayer.MakeScope.Var('bpm_sway_sponsor').IsSet]"
+			minimumsize = { @sway_text_width -1 }
+			maximumsize = { @sway_text_width -1 }
+			autoresize = yes
+			multiline = yes
+			align = hcenter|nobaseline
+			text = "BPM_SWAY_PREVIEW"
+		}
+
+		vbox = {
+			visible = "[GetPlayer.MakeScope.Var('bpm_sway_target').IsSet]"
+			spacing = 10
+
+			textbox = {
+				minimumsize = { @sway_text_width -1 }
+				maximumsize = { @sway_text_width -1 }
+				autoresize = yes
+				multiline = yes
+				align = hcenter|nobaseline
+				text = "BPM_SWAY_TARGET"
+			}
+
+			textbox = {
+				minimumsize = { @sway_text_width -1 }
+				maximumsize = { @sway_text_width -1 }
+				autoresize = yes
+				multiline = yes
+				align = hcenter|nobaseline
+				text = "BPM_SWAY_VOTE_PREDICTION"
+			}
+
+			button = {
+				using = default_button_action
+				size = { @sway_text_width 40 }
+				text = "BPM_SWAY_PLAY"
+				tooltip = "BPM_SWAY_PLAY_TT"
+				enabled = "[GetScriptedGui('bpm_sway_play').IsValid(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+				onclick = "[GetScriptedGui('bpm_sway_play').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+			}
+		}
+
+		expand = {}
+	}
+
+	type bpm_enactment_amendments_panel = vbox {
+		visible = "[Not(GetScriptedGui('bpm_sway_deselect').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).End))]"
+		datacontext = "[GetPlayer.GetLawBeingEnacted]"
+		max_update_rate = @sway_update_rate
+		minimumsize = { @enactment_amendments_width -1 }
+		maximumsize = { @enactment_amendments_width -1 }
+		spacing = 4
+
+		bpm_docket_section_header = {
+			tooltip = "BPM_ENACTMENT_CURRENT_AMENDMENTS_TT"
+			blockoverride "text" {
+				text = "BPM_ENACTMENT_CURRENT_AMENDMENTS"
+			}
+		}
+
+		textbox = {
+			visible = "[IsDataModelEmpty(Law.GetAllAmendments)]"
+			autoresize = yes
+			default_format = "#weak"
+			text = "BPM_ENACTMENT_NO_CURRENT_AMENDMENTS"
+		}
+
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 2
+			datamodel = "[Law.GetAllAmendments]"
+			item = {
+				bpm_enactment_amendment_row = {
+					datacontext = "[Amendment.GetType]"
+					blockoverride "tooltip" {
+						tooltipwidget = {
+							FancyTooltip_Amendment = {}
+						}
+					}
+					blockoverride "sponsor" {
+						icon = {
+							datacontext = "[Amendment.GetSponsor]"
+							size = { 26 26 }
+							texture = "[InterestGroup.GetTexture]"
+						}
+					}
+				}
+			}
+		}
+
+		widget = { size = { 5 10 } }
+
+		bpm_docket_section_header = {
+			tooltip = "BPM_ENACTMENT_POTENTIAL_AMENDMENTS_TT"
+			blockoverride "text" {
+				text = "BPM_ENACTMENT_POTENTIAL_AMENDMENTS"
+			}
+		}
+
+		textbox = {
+			visible = "[Not(GetScriptedGui('bpm_enactment_law_has_potential_amendments').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End))]"
+			autoresize = yes
+			default_format = "#weak"
+			text = "BPM_ENACTMENT_NO_POTENTIAL_AMENDMENTS"
+		}
+
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 2
+			datamodel = "[GetPlayer.MakeScope.GetList('bpm_enactment_possible_amendments')]"
+			item = {
+				bpm_enactment_amendment_row = {
+					datacontext = "[Scope.GetAmendmentType]"
+					visible = "[GetScriptedGui('bpm_enactment_amendment_is_potential').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).AddScope('amendment_type', AmendmentType.MakeScope).End)]"
+				}
+			}
+		}
+
+		expand = {}
+	}
+
+	type bpm_enactment_amendment_row = hbox {
+		layoutpolicy_horizontal = expanding
+		margin = { 10 2 }
+		spacing = 8
+
+		background = {
+			using = entry_bg_simple
+		}
+
+		icon = {
+			visible = "[AmendmentType.HasParentLaw]"
+			size = { 26 26 }
+			texture = "[AmendmentType.GetParentLawType.GetTexture]"
+		}
+
+		textbox = {
+			layoutpolicy_horizontal = expanding
+			size = { 0 30 }
+			align = nobaseline
+			elide = right
+			text = "[AmendmentType.GetName]"
+			block "tooltip" {
+				tooltipwidget = {
+					FancyTooltip_AmendmentTypeWithLaw = {}
+				}
+			}
+		}
+
+		block "sponsor" {}
+	}
+
+	type bpm_sway_vote_prediction_bar = widget {
+		size = { 900 25 }
+
+		changed_value_increased_progressbar_horizontal_white = {
+			visible = "[GreaterThanOrEqualTo_CFixedPoint(GetPlayer.MakeScope.ScriptValue('bpm_selected_sway_yea_votes'), GetPlayer.MakeScope.ScriptValue('bpm_country_yea_votes'))]"
+			size = { 100% 100% }
+			blockoverride "background" {
+				background = {
+					texture = "gfx/interface/progressbar/progressbar_bad.dds"
+					spriteType = Corneredtiled
+					spriteborder = { 4 4 }
+					texture_density = 2
+					using = progressbar_texture_properties
+				}
+			}
+			blockoverride "bar_texture" {
+				progresstexture = "gfx/interface/progressbar/progressbar_default.dds"
+			}
+			blockoverride "start_value" {
+				value = "[GetPlayer.MakeScope.ScriptValue('bpm_country_yea_votes')]"
+			}
+			blockoverride "new_value" {
+				value = "[GetPlayer.MakeScope.ScriptValue('bpm_selected_sway_yea_votes')]"
+			}
+			blockoverride "inbetween_progress_and_frame" {
+				bpm_labeled_vote_threshold_marker = {}
+			}
+		}
+
+		changed_value_decreased_progressbar_horizontal_white = {
+			visible = "[LessThan_CFixedPoint(GetPlayer.MakeScope.ScriptValue('bpm_selected_sway_yea_votes'), GetPlayer.MakeScope.ScriptValue('bpm_country_yea_votes'))]"
+			size = { 100% 100% }
+			blockoverride "background" {
+				background = {
+					texture = "gfx/interface/progressbar/progressbar_bad.dds"
+					spriteType = Corneredtiled
+					spriteborder = { 4 4 }
+					texture_density = 2
+					using = progressbar_texture_properties
+				}
+			}
+			blockoverride "bar_texture" {
+				progresstexture = "gfx/interface/progressbar/progressbar_default.dds"
+			}
+			blockoverride "start_value" {
+				value = "[GetPlayer.MakeScope.ScriptValue('bpm_country_yea_votes')]"
+			}
+			blockoverride "new_value" {
+				value = "[GetPlayer.MakeScope.ScriptValue('bpm_selected_sway_yea_votes')]"
+			}
+			blockoverride "inbetween_progress_and_frame" {
+				bpm_labeled_vote_threshold_marker = {}
+			}
+		}
+	}
+
 	type bpm_sway_card = widget {
 		size = { 225 320 }
 
@@ -1617,8 +1941,8 @@ types politics_panel_types
 		}
 
 		default_header_clean = {
-			block "text" {
-				text = "SWAY_NAME"
+			blockoverride "text" {
+				text = "[Localize(Concatenate(Scope.GetFlagName, '_name'))]"
 			}
 			blockoverride "header_mask" {
 				using = frame_small_mask_top
@@ -1647,20 +1971,10 @@ types politics_panel_types
 				}
 
 				textbox = {
-					text = "SWAY_EFFECT"
-					margin_top = 2
-					align = center|nobaseline
-					minimumsize = { 220 -1 }
-					maximumsize = { 220 -1 }
-					autoresize = yes
-					multiline = yes
-					using = fontsize_xxl
-				}
-
-				textbox = {
-					text = "SWAY_DESC"
+					text = "[Localize(Concatenate(Scope.GetFlagName, '_desc'))]"
 					align = hcenter|nobaseline
 					default_format = "#instruction"
+					margin_top = 10
 					margin_bottom = 15
 					minimumsize = { 200 -1 }
 					maximumsize = { 200 -1 }

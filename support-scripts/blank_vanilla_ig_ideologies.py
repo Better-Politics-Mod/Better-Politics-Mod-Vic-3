@@ -3,6 +3,9 @@ Regenerates the mod's blanked copies of vanilla content:
 - better-politics-mod/common/ideologies/zz_00_ig_ideologies.txt replaces every vanilla IG
   ideology with a blank version that keeps only its icon, and the
   bpm_set_vanilla_ideologies_list scripted effect is rewritten to list the same ideologies.
+- better-politics-mod/common/ideologies/zz_00_movement_ideologies.txt replaces every vanilla
+  movement ideology with a blank version that keeps only its icon, except those used by
+  movement_cultural_minority, which is not blanked either.
 - better-politics-mod/common/political_movements/zz_00_vanilla_movements.txt replaces every
   vanilla political movement with a version that can never be created or supported.
   The mod's own movement files load after it, so any it redefines still take effect.
@@ -10,7 +13,7 @@ Regenerates the mod's blanked copies of vanilla content:
   vanilla leader ideology with a version no character can be given. It loads after the
   vanilla files but before the mod's bpm_* files, so any the mod redefines still take effect.
 
-Vanilla IG ideologies the mod already defines or replaces in its own files are left alone.
+Vanilla IG and movement ideologies the mod already defines or replaces in its own files are left alone.
 
 Usage: python blank_vanilla_ig_ideologies.py [path/to/Victoria 3/game]
 """
@@ -19,16 +22,25 @@ import sys
 from pathlib import Path
 
 DEFAULT_GAME_DIR = Path.home() / ".local/share/Steam/steamapps/common/Victoria 3/game"
-# Vanilla IG ideologies live in the 00_* files; 01-03 are character and movement ideologies
+# Vanilla IG ideologies live in the 00_* files, character ideologies in 01-02 and movement ideologies in 03
 VANILLA_IDEOLOGIES_GLOB = "00_*.txt"
+VANILLA_MOVEMENT_IDEOLOGIES_GLOB = "03_*.txt"
 VANILLA_LEADER_IDEOLOGIES_GLOB = "*.txt"
 LEADER_IDEOLOGY_EXCEPTIONS = {"ideology_moderate", "ideology_child"}
 VANILLA_MOVEMENTS_GLOB = "*.txt"
 MOVEMENT_EXCEPTIONS = {"movement_cultural_minority"}
+# movement_cultural_minority picks one of these as its core ideology when it is created
+MOVEMENT_IDEOLOGY_EXCEPTIONS = {
+    "ideology_pluralist_movement_1",
+    "ideology_pluralist_movement_2",
+    "ideology_pluralist_movement_3",
+    "ideology_pluralist_movement_4",
+}
 
 MOD_COMMON_DIR = Path(__file__).resolve().parent.parent / "better-politics-mod/common"
 MOD_IDEOLOGIES_DIR = MOD_COMMON_DIR / "ideologies"
 IDEOLOGIES_OUTPUT_FILE = MOD_IDEOLOGIES_DIR / "zz_00_ig_ideologies.txt"
+MOVEMENT_IDEOLOGIES_OUTPUT_FILE = MOD_IDEOLOGIES_DIR / "zz_00_movement_ideologies.txt"
 LEADER_IDEOLOGIES_OUTPUT_FILE = MOD_IDEOLOGIES_DIR / "zz_bpm_vanilla_leader_ideologies.txt"
 MOVEMENTS_OUTPUT_FILE = MOD_COMMON_DIR / "political_movements/zz_00_vanilla_movements.txt"
 EFFECTS_FILE = MOD_COMMON_DIR / "scripted_effects/bpm_global_init_effects.txt"
@@ -110,23 +122,35 @@ def update_vanilla_ideologies_list(names):
     print(f"Wrote {len(names)} ideologies to bpm_set_vanilla_ideologies_list in {EFFECTS_FILE}")
 
 
-def blank_ideologies(game_dir):
-    skip = mod_defined(MOD_IDEOLOGIES_DIR, IDEOLOGIES_OUTPUT_FILE)
-    blocks = [IDEOLOGIES_HEADER]
-    blanked = []
-    entries = vanilla_entries(game_dir / "common/ideologies", VANILLA_IDEOLOGIES_GLOB, {"icon"}, skip)
-    for name, values in entries:
-        blanked.append(name)
+def icon_only_ideologies(game_dir, glob, output_file, exceptions=frozenset()):
+    """Returns (names, blocks) replacing each vanilla ideology in the glob with one that keeps only its icon."""
+    names = []
+    blocks = []
+    skip = mod_defined(MOD_IDEOLOGIES_DIR, output_file) | exceptions
+    for name, values in vanilla_entries(game_dir / "common/ideologies", glob, {"icon"}, skip):
+        names.append(name)
         if "icon" not in values:
             print(f"Warning: {name} has no icon")
             blocks.append(f"REPLACE:{name} = {{\n}}\n")
         else:
             blocks.append(f"REPLACE:{name} = {{\n\ticon = {values['icon']}\n}}\n")
+    return names, blocks
 
-    IDEOLOGIES_OUTPUT_FILE.write_text("\n".join(blocks), encoding="utf-8-sig")
-    print(f"Wrote {len(blanked)} blanked ideologies to {IDEOLOGIES_OUTPUT_FILE}")
 
-    update_vanilla_ideologies_list(blanked)
+def blank_ideologies(game_dir):
+    names, blocks = icon_only_ideologies(game_dir, VANILLA_IDEOLOGIES_GLOB, IDEOLOGIES_OUTPUT_FILE)
+    IDEOLOGIES_OUTPUT_FILE.write_text("\n".join([IDEOLOGIES_HEADER, *blocks]), encoding="utf-8-sig")
+    print(f"Wrote {len(names)} blanked ideologies to {IDEOLOGIES_OUTPUT_FILE}")
+
+    update_vanilla_ideologies_list(names)
+
+
+def blank_movement_ideologies(game_dir):
+    names, blocks = icon_only_ideologies(
+        game_dir, VANILLA_MOVEMENT_IDEOLOGIES_GLOB, MOVEMENT_IDEOLOGIES_OUTPUT_FILE, MOVEMENT_IDEOLOGY_EXCEPTIONS
+    )
+    MOVEMENT_IDEOLOGIES_OUTPUT_FILE.write_text("\n".join(blocks), encoding="utf-8-sig")
+    print(f"Wrote {len(names)} blanked movement ideologies to {MOVEMENT_IDEOLOGIES_OUTPUT_FILE}")
 
 
 def blank_leader_ideologies(game_dir):
@@ -179,6 +203,7 @@ def blank_movements(game_dir):
 def main():
     game_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_GAME_DIR
     blank_ideologies(game_dir)
+    blank_movement_ideologies(game_dir)
     blank_leader_ideologies(game_dir)
     blank_movements(game_dir)
 

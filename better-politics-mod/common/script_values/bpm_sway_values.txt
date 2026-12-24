@@ -1,5 +1,69 @@
 ﻿bpm_sway_hand_size = 3
 
+# this = country
+bpm_sway_side_sign = {
+	value = 1
+	if = {
+		limit = { bpm_player_opposes_enactment = yes }
+		multiply = -1
+	}
+}
+
+# this = country
+bpm_country_player_side_votes = {
+	value = 0
+	if = {
+		limit = { bpm_player_opposes_enactment = yes }
+		add = bpm_country_nay_votes
+	}
+	else = {
+		add = bpm_country_yea_votes
+	}
+}
+
+# this = country
+bpm_player_side_vote_threshold = {
+	value = 0
+	if = {
+		limit = { bpm_player_opposes_enactment = yes }
+		add = 1
+		subtract = bpm_law_enactment_vote_threshold
+	}
+	else = {
+		add = bpm_law_enactment_vote_threshold
+	}
+}
+
+# this = country
+bpm_country_easy_potential_player_side_votes = {
+	value = 0
+	if = {
+		limit = { bpm_player_opposes_enactment = yes }
+		add = bpm_country_easy_potential_opposition
+	}
+	else = {
+		add = bpm_country_easy_potential_support
+	}
+}
+
+# this = country
+bpm_country_potential_player_side_votes = {
+	value = 0
+	if = {
+		limit = { bpm_player_opposes_enactment = yes }
+		add = bpm_country_potential_opposition
+	}
+	else = {
+		add = bpm_country_potential_support
+	}
+}
+
+# this = ig
+bpm_ig_law_support_for_player_side_value = {
+	value = bpm_ig_law_support_total_value
+	multiply = owner.bpm_sway_side_sign
+}
+
 # this = amendment_type, scope:law, scope:sway, scope:sponsor
 bpm_amendment_sway_weight = {
 	value = 0
@@ -8,7 +72,7 @@ bpm_amendment_sway_weight = {
 }
 
 # this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
-bpm_ig_law_support_with_sway_value = {
+bpm_ig_sway_unclamped_change_value = {
 	value = 0
 	if = {
 		limit = { exists = scope:predicted_amendment }
@@ -24,6 +88,17 @@ bpm_ig_law_support_with_sway_value = {
 		}
 	}
 	add = bpm_sway_stance_change
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_ig_sway_change_for_player_side_value = {
+	value = bpm_ig_sway_unclamped_change_value
+	multiply = owner.bpm_sway_side_sign
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_ig_law_support_with_sway_value = {
+	value = bpm_ig_sway_unclamped_change_value
 	add = bpm_ig_law_support_unclamped_value
 	if = {
 		limit = { bpm_ig_refuses_enacting_coalition = yes }
@@ -77,7 +152,40 @@ bpm_ig_selected_sway_support_change = {
 bpm_ig_selected_sway_target_value = {
 	value = owner.bpm_selected_sway_scopes
 	if = {
-		limit = { bpm_sway_can_be_target = yes }
+		limit = { bpm_ig_can_be_swayed = yes }
 		add = 1
+	}
+}
+
+# this = ig
+bpm_ig_selected_sway_amenability_threshold = {
+	value = owner.bpm_selected_sway_scopes
+	add = bpm_sway_amenability_threshold
+}
+
+# this = container
+bpm_played_sway_votes_change = {
+	value = var:bpm_sway_votes_after
+	subtract = var:bpm_sway_votes_before
+}
+
+# this = country, scope:law
+bpm_country_amendments_with_awaited = {
+	value = 0
+	scope:law = {
+		every_scope_amendment = { add = 1 }
+	}
+	if = {
+		limit = { has_variable_list = bpm_awaited_amendment_sways }
+		every_in_list = {
+			variable = bpm_awaited_amendment_sways
+			limit = {
+				var:bpm_sway_amendment = { save_temporary_scope_as = awaited_amendment }
+				scope:law = {
+					NOT = { has_amendment = scope:awaited_amendment }
+				}
+			}
+			add = 1
+		}
 	}
 }

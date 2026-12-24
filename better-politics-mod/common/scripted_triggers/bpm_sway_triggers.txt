@@ -4,9 +4,28 @@ bpm_amendment_is_sway_candidate = {
 	bpm_amendment_banned_from_enactment = no
 	scope:law = {
 		bpm_law_gets_enactment_amendments = yes
-		NOT = { has_amendment = scope:checked_amendment }
+		NOT = { bpm_law_has_or_awaits_amendment = { amendment = scope:checked_amendment } }
 	}
 	bpm_amendment_has_rival_on_law = no
+}
+
+# this = law
+bpm_law_has_or_awaits_amendment = {
+	OR = {
+		has_amendment = $amendment$
+		owner = {
+			bpm_country_awaits_amendment = { amendment = $amendment$ }
+		}
+	}
+}
+
+# this = country
+bpm_country_awaits_amendment = {
+	has_variable_list = bpm_awaited_amendment_sways
+	any_in_list = {
+		variable = bpm_awaited_amendment_sways
+		var:bpm_sway_amendment = $amendment$
+	}
 }
 
 # this = amendment
@@ -15,10 +34,138 @@ bpm_amendment_is_sway_removal_candidate = {
 	type = { bpm_amendment_banned_from_enactment = no }
 }
 
+# this = country
+bpm_player_opposes_enactment = {
+	NOT = { exists = scope:ignore_player_side }
+	var:bpm_sway_side ?= flag:oppose
+}
+
+# this = ig
+bpm_ig_is_on_player_side = {
+	bpm_ig_law_support_for_player_side_value > 0
+}
+
+# this = ig
+bpm_ig_stance_is_against_player_side = {
+	trigger_if = {
+		limit = {
+			owner = { bpm_player_opposes_enactment = yes }
+		}
+		supports_law = yes
+	}
+	trigger_else = {
+		opposes_law = yes
+	}
+}
+
+# this = ig
+bpm_ig_stance_is_strongly_against_player_side = {
+	trigger_if = {
+		limit = {
+			owner = { bpm_player_opposes_enactment = yes }
+		}
+		strongly_supports_law = yes
+	}
+	trigger_else = {
+		strongly_opposes_law = yes
+	}
+}
+
+# this = ig
+bpm_ig_stance_gap_blocks_player_side = {
+	trigger_if = {
+		limit = {
+			owner = { bpm_player_opposes_enactment = yes }
+		}
+		OR = {
+			AND = {
+				law_stance = {
+					law = owner.currently_enacting_law.type
+					value = strongly_approve
+				}
+				law_stance = {
+					law = owner.currently_enacting_law.currently_active_law_in_group.type
+					value <= disapprove
+				}
+			}
+			AND = {
+				law_stance = {
+					law = owner.currently_enacting_law.type
+					value >= approve
+				}
+				law_stance = {
+					law = owner.currently_enacting_law.currently_active_law_in_group.type
+					value = strongly_disapprove
+				}
+			}
+		}
+	}
+	trigger_else = {
+		OR = {
+			AND = {
+				law_stance = {
+					law = owner.currently_enacting_law.type
+					value = strongly_disapprove
+				}
+				law_stance = {
+					law = owner.currently_enacting_law.currently_active_law_in_group.type
+					value >= approve
+				}
+			}
+			AND = {
+				law_stance = {
+					law = owner.currently_enacting_law.type
+					value <= disapprove
+				}
+				law_stance = {
+					law = owner.currently_enacting_law.currently_active_law_in_group.type
+					value = strongly_approve
+				}
+			}
+		}
+	}
+}
+
+# this = ig, scope:law, scope:sway
+bpm_ig_would_sponsor_sway = {
+	bpm_sway_would_sponsor = yes
+	custom_tooltip = {
+		text = BPM_SWAY_REQ_STRONGLY_ON_SIDE
+		bpm_ig_law_support_for_player_side_value >= 2
+	}
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
+bpm_ig_can_be_swayed = {
+	save_temporary_scope_as = target
+	bpm_sway_can_be_target = yes
+	custom_tooltip = {
+		text = BPM_SWAY_REQ_NOT_STRONGLY_ON_SIDE
+		bpm_ig_law_support_for_player_side_value < 2
+	}
+	custom_tooltip = {
+		text = BPM_SWAY_REQ_MOVES_TOWARD_SIDE
+		bpm_ig_sway_change_for_player_side_value > 0
+	}
+	trigger_if = {
+		limit = { bpm_ig_is_on_player_side = yes }
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_CONCESSIVENESS
+			bpm_concessiveness >= bpm_sway_amenability_threshold
+		}
+	}
+	trigger_else = {
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_AMENABILITY
+			amenability >= bpm_sway_amenability_threshold
+		}
+	}
+}
+
 # this = ig, scope:law, scope:sway
 bpm_ig_can_sponsor_sway = {
 	save_temporary_scope_as = sponsor
-	bpm_sway_would_sponsor = yes
+	bpm_ig_would_sponsor_sway = yes
 	trigger_if = {
 		limit = { bpm_sway_needs_amendment = yes }
 		custom_tooltip = {
@@ -57,7 +204,7 @@ bpm_ig_is_nonvoting_sponsor_of_selected_sway = {
 	trigger_else = {
 		OR = {
 			bpm_ig_enactment_is_edict_and_ig_is_decreer = yes
-			bpm_sway_would_sponsor = yes
+			bpm_ig_would_sponsor_sway = yes
 		}
 	}
 }
@@ -99,6 +246,7 @@ bpm_ig_is_selectable_for_sway = {
 # this = country
 bpm_selected_sway_can_be_played = {
 	enacting_any_law = yes
+	has_variable = bpm_sway_side
 	has_variable = bpm_sway_selected
 	has_variable = bpm_sway_sponsor
 	has_variable = bpm_sway_target
@@ -121,7 +269,7 @@ bpm_ig_meets_selected_sway_requirements = {
 		}
 		trigger_if = {
 			limit = { owner.bpm_selected_sway_scopes = 0 }
-			bpm_sway_can_be_target = yes
+			bpm_ig_can_be_swayed = yes
 		}
 	}
 }

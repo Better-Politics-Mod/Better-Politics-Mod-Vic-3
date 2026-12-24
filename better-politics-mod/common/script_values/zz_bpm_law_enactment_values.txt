@@ -260,6 +260,40 @@ bpm_country_easy_potential_support = {
 	divide = bpm_country_voting_clout
 }
 
+bpm_country_potential_opposition = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			bpm_ig_can_vote_on_law = yes
+			OR = {
+				bpm_ig_law_support_total_value <= 0
+				AND = {
+					bpm_ig_law_support_total_value <= 1
+					amenability >= 50
+				}
+				AND = {
+					bpm_ig_law_support_total_value <= 2
+					amenability >= 75
+				}
+			}
+		}
+		add = bpm_ig_vote_weight
+	}
+	divide = bpm_country_voting_clout
+}
+
+bpm_country_easy_potential_opposition = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			bpm_ig_can_vote_on_law = yes
+			bpm_ig_law_support_total_value <= 1
+		}
+		add = bpm_ig_vote_weight
+	}
+	divide = bpm_country_voting_clout
+}
+
 bpm_law_executive_power = {
 	if = {
 		limit = {
@@ -1267,6 +1301,7 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 						}
 					}
 				}
+				multiply = owner.bpm_sway_side_sign
 			}
 		}
 
@@ -1299,16 +1334,17 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 						}
 					}
 				}
+				multiply = owner.bpm_sway_side_sign
 			}
 		}
 
 		if = {
 			limit = {
-				opposes_law = yes
+				bpm_ig_stance_is_against_player_side = yes
 				ig_approval > unhappy
 			}
 			add = {
-				desc = "amenability_neutral_and_opposing"
+				desc = "bpm_amenability_neutral_and_against_side"
 				add = {
 					add = ig_clout
 					multiply = 100
@@ -1339,14 +1375,9 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 		# }
 
 		if = { #drain if strongly oppose, as opposed to just oppose
-			limit = {
-				law_enactment_stance = {
-                    law = owner.currently_enacting_law.type
-                    value < disapprove
-                }
-			}
+			limit = { bpm_ig_stance_is_strongly_against_player_side = yes }
 			add = {
-				desc = "amenability_strongly_oppose"
+				desc = "bpm_amenability_strongly_against_side"
 				add = -15
 			}
 		}
@@ -1384,22 +1415,22 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 		if = {
 			limit = {
 				owner = {
-					bpm_country_yea_votes > bpm_law_enactment_vote_threshold
+					bpm_country_player_side_votes > bpm_player_side_vote_threshold
 				}
 			}
 			add = {
 				add = 25
-				desc = "amenability_law_likely_to_pass"
+				desc = "bpm_amenability_side_likely_to_win"
 			}
 		}
 		##Otherwise, extra amenability if sure their support will make no difference and it will fail anyway. Two levels.
 		else_if = {
 			limit = {
-				opposes_law = yes
+				bpm_ig_stance_is_against_player_side = yes
 				ig_clout > {
 					owner = {
-						value = bpm_law_enactment_vote_threshold
-						subtract = bpm_country_yea_votes
+						value = bpm_player_side_vote_threshold
+						subtract = bpm_country_player_side_votes
 					}
 				}
 			}
@@ -1412,8 +1443,8 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 			limit = {
 				ig_clout > {
 					owner = {
-						value = bpm_law_enactment_vote_threshold
-						subtract = bpm_country_yea_votes
+						value = bpm_player_side_vote_threshold
+						subtract = bpm_country_player_side_votes
 					}
 				}
 			}
@@ -1425,43 +1456,43 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 		else_if = {
 			limit = {
 				owner = {
-					bpm_law_enactment_vote_threshold > {
-						value = bpm_country_yea_votes
+					bpm_player_side_vote_threshold > {
+						value = bpm_country_player_side_votes
 						multiply = 4
 					}
 				}
 			}
 			add = {
 				add = 20
-				desc = "amenability_law_makes_no_difference"
+				desc = "bpm_amenability_side_likely_to_lose"
 			}
 		}
 		else_if = {
 			limit = {
 				owner = {
-					bpm_law_enactment_vote_threshold > {
-						value = bpm_country_yea_votes
+					bpm_player_side_vote_threshold > {
+						value = bpm_country_player_side_votes
 						multiply = 4
 					}
 				}
 			}
 			add = {
 				add = 10
-				desc = "amenability_law_makes_no_difference"
+				desc = "bpm_amenability_side_likely_to_lose"
 			}
 		}
 		else_if = {
 			limit = {
 				owner = {
-					bpm_law_enactment_vote_threshold > {
-						value = bpm_country_yea_votes
+					bpm_player_side_vote_threshold > {
+						value = bpm_country_player_side_votes
 						multiply = 4
 					}
 				}
 			}
 			add = {
 				add = 5
-				desc = "amenability_law_makes_no_difference"
+				desc = "bpm_amenability_side_likely_to_lose"
 			}
 		}
 		##Otherwise, afraid of being the tiebreaker
@@ -1479,33 +1510,10 @@ REPLACE:amenability = { #runs in IG scope. owner is the county.
 		#}
 
 		if = { # If there is more than two "steps" between the IG's stance on the currently enacting law and the currently active law, they will not negotiate
-			limit = {
-				OR = {
-					AND = {
-						law_stance = {
-							law = owner.currently_enacting_law.type
-							value = strongly_disapprove
-						}
-						law_stance = {
-							law = owner.currently_enacting_law.currently_active_law_in_group.type
-							value >= approve
-						}
-					}
-					AND = {
-						law_stance = {
-							law = owner.currently_enacting_law.type
-							value <= disapprove
-						}
-						law_stance = {
-							law = owner.currently_enacting_law.currently_active_law_in_group.type
-							value = strongly_approve
-						}
-					}
-				}
-			}
+			limit = { bpm_ig_stance_gap_blocks_player_side = yes }
 			add = {
 				value = -500
-				desc = "amenability_too_large_gap"
+				desc = "bpm_amenability_too_large_gap"
 			}
 		}
 		
@@ -1597,6 +1605,7 @@ bpm_concessiveness = { #runs in IG scope. owner is the county.
 						}
 					}
 				}
+				multiply = owner.bpm_sway_side_sign
 			}
 		}
 
@@ -1629,16 +1638,17 @@ bpm_concessiveness = { #runs in IG scope. owner is the county.
 						}
 					}
 				}
+				multiply = owner.bpm_sway_side_sign
 			}
 		}
 
 		if = {
 			limit = {
-				opposes_law = yes
+				bpm_ig_stance_is_against_player_side = yes
 				ig_approval > unhappy
 			}
 			add = {
-				desc = "amenability_neutral_and_opposing"
+				desc = "bpm_amenability_neutral_and_against_side"
 				add = {
 					add = ig_clout
 					multiply = 100
@@ -1682,12 +1692,12 @@ bpm_concessiveness = { #runs in IG scope. owner is the county.
 		if = {
 			limit = {
 				owner = {
-					bpm_country_yea_votes > bpm_law_enactment_vote_threshold
+					bpm_country_player_side_votes > bpm_player_side_vote_threshold
 				}
 			}
 			add = {
 				add = -50
-				desc = "amenability_law_likely_to_pass"
+				desc = "bpm_amenability_side_likely_to_win"
 			}
 		}
 
@@ -1695,7 +1705,7 @@ bpm_concessiveness = { #runs in IG scope. owner is the county.
 		else_if = {
 			limit = {
 				owner = {
-					bpm_country_easy_potential_support > bpm_law_enactment_vote_threshold
+					bpm_country_easy_potential_player_side_votes > bpm_player_side_vote_threshold
 				}
 			}
 			add = {
@@ -1706,12 +1716,12 @@ bpm_concessiveness = { #runs in IG scope. owner is the county.
 		else_if = {
 			limit = {
 				owner = {
-					bpm_country_potential_support < bpm_law_enactment_vote_threshold
+					bpm_country_potential_player_side_votes < bpm_player_side_vote_threshold
 				}
 			}
 			add = {
 				add = -40
-				desc = "amenability_law_makes_no_difference"
+				desc = "bpm_amenability_side_likely_to_lose"
 			}
 		}
 		##Otherwise, afraid of being the tiebreaker

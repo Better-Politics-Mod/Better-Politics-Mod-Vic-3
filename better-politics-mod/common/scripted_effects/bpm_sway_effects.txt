@@ -30,6 +30,13 @@ bpm_refresh_sway_hand = {
 }
 
 # this = country
+bpm_select_sway_side = {
+	bpm_clear_sway_selection = yes
+	set_variable = { name = bpm_sway_side value = flag:$side$ }
+	bpm_refresh_sway_hand = yes
+}
+
+# this = country
 bpm_clear_sway_selection = {
 	if = {
 		limit = { has_variable = bpm_sway_selected }
@@ -90,11 +97,13 @@ bpm_preview_selected_sway = {
 # this = country
 bpm_play_selected_sway = {
 	bpm_save_selected_sway_scopes = yes
-	hidden_effect = { bpm_apply_sway_stance_changes = yes }
+	hidden_effect = {
+		bpm_record_played_sway = yes
+		bpm_apply_sway_stance_changes = yes
+	}
 	scope:predicted_amendment ?= { save_scope_as = amendment_candidate }
 	bpm_sway_on_confirm = yes
 	hidden_effect = {
-		bpm_record_played_sway = yes
 		remove_list_variable = { name = bpm_sway_hand target = scope:sway }
 		bpm_clear_sway_selection = yes
 		bpm_refresh_sway_hand = yes
@@ -116,20 +125,54 @@ bpm_apply_sway_stance_changes = {
 	}
 }
 
-# this = country, scope:sway, scope:sponsor, scope:target
+# this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
 bpm_record_played_sway = {
+	create_container = {
+		parent = this
+		save_scope_as = played_sway
+	}
+	scope:played_sway ?= {
+		set_variable = { name = bpm_sway_type value = scope:sway }
+		set_variable = { name = bpm_sway_sponsor value = scope:sponsor }
+		set_variable = { name = bpm_sway_target value = scope:target }
+		if = {
+			limit = { exists = scope:predicted_amendment }
+			set_variable = { name = bpm_sway_amendment value = scope:predicted_amendment }
+			set_variable = { name = bpm_sway_amendments_before value = scope:sponsor.owner.bpm_country_amendments_with_awaited }
+		}
+		set_variable = { name = bpm_sway_month value = month }
+		set_variable = { name = bpm_sway_year value = year }
+		set_variable = { name = bpm_sway_target_change value = scope:target.bpm_ig_sway_unclamped_change_value }
+		set_variable = { name = bpm_sway_votes_before value = scope:sponsor.owner.bpm_country_yea_votes }
+		set_variable = { name = bpm_sway_votes_after value = scope:sponsor.owner.bpm_country_yea_votes_with_sway }
+	}
+	add_to_variable_list = { name = bpm_played_sways target = scope:played_sway }
 	if = {
-		limit = { bpm_sway_has_passing_effect = yes }
-		create_container = {
-			parent = this
-			save_scope_as = played_sway
+		limit = { exists = scope:predicted_amendment }
+		if = {
+			limit = {
+				scope:law = { has_amendment = scope:predicted_amendment }
+			}
+			bpm_forget_awaited_amendment = yes
 		}
-		scope:played_sway = {
-			set_variable = { name = bpm_sway_type value = scope:sway }
-			set_variable = { name = bpm_sway_sponsor value = scope:sponsor }
-			set_variable = { name = bpm_sway_target value = scope:target }
+		else = {
+			add_to_variable_list = { name = bpm_awaited_amendment_sways target = scope:played_sway days = 1 }
 		}
-		add_to_variable_list = { name = bpm_played_sways target = scope:played_sway }
+	}
+}
+
+# this = country, scope:predicted_amendment
+bpm_forget_awaited_amendment = {
+	if = {
+		limit = {
+			bpm_country_awaits_amendment = { amendment = scope:predicted_amendment }
+		}
+		random_in_list = {
+			variable = bpm_awaited_amendment_sways
+			limit = { var:bpm_sway_amendment = scope:predicted_amendment }
+			save_scope_as = awaited_sway
+		}
+		remove_list_variable = { name = bpm_awaited_amendment_sways target = scope:awaited_sway }
 	}
 }
 
@@ -148,7 +191,12 @@ bpm_run_passing_effects_of_sways = {
 # this = country
 bpm_clear_sways = {
 	bpm_clear_sway_selection = yes
+	if = {
+		limit = { has_variable = bpm_sway_side }
+		remove_variable = bpm_sway_side
+	}
 	clear_variable_list = bpm_sway_hand
+	clear_variable_list = bpm_awaited_amendment_sways
 	if = {
 		limit = { has_variable_list = bpm_played_sways }
 		every_in_list = {

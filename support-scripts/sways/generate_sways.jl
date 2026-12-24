@@ -13,7 +13,7 @@ const BOM = '\ufeff'
 
 const SWAY_KEYS = Set([
     "possible", "weight", "amendment_selection", "would_sponsor", "would_sponsor_amendment_check",
-    "can_be_target", "law_stance_change", "on_confirm", "effect", "sponsor_effect", "target_effect",
+    "can_be_target", "amenability_threshold", "law_stance_change", "on_confirm", "effect", "sponsor_effect", "target_effect",
 ])
 const REPEATABLE_KEYS = Set(["law_stance_change"])
 const PASSING_EFFECTS = ["effect", "sponsor_effect", "target_effect"]
@@ -138,6 +138,7 @@ struct Sway
     weight::Node
     would_sponsor::Block
     can_be_target::Block
+    amenability_threshold::Node
     selection::Union{AmendmentSelection, Nothing}
     needs_amendment::Bool
     stance_changes::Vector{StanceChange}
@@ -214,6 +215,7 @@ function build_sway(item, file)
         field(fields, "weight", place, Scalar("1")),
         block_field(fields, "would_sponsor", place, always()),
         block_field(fields, "can_be_target", place, always()),
+        field(fields, "amenability_threshold", place, Scalar("0")),
         selection,
         needs_amendment,
         [build_stance_change(node, place) for node in get(fields, "law_stance_change", Node[])],
@@ -273,6 +275,11 @@ if_sway(sway, items...) = set("if", block(set("limit", block(is_sway(sway))), it
 
 sum_for_sway(sways, item) = block(set("value", 0), (if_sway(s, item(s)) for s in sways)...)
 
+function toward_player_side(value)
+    length(value.items) == 1 && return value
+    return block(value.items..., set("multiply", "owner.bpm_sway_side_sign"))
+end
+
 amendment_list(sway) = AMENDMENT_LISTS[sway.selection.from]
 
 function amendment_weight(sway)
@@ -328,8 +335,6 @@ function trigger_definitions(sways)
             for_sway(sways, s -> set("$(s.key)_can_be_target", true))),
         Definition("scope:sway", "bpm_sway_needs_amendment",
             is_any_sway(filter(s -> s.needs_amendment, sways))),
-        Definition("scope:sway", "bpm_sway_has_passing_effect",
-            is_any_sway(filter(s -> !isempty(s.passing_effects), sways))),
         Definition("scope:law, scope:sway, scope:sponsor", "bpm_sway_has_amendment_candidate",
             for_sway(selecting, s -> set("scope:law", block(set("any_$(s.selection.from)", block(
                 set(amendment_list(s).candidate, true),
@@ -343,6 +348,10 @@ function value_definitions(sways)
     selecting = filter(s -> s.selection !== nothing, sways)
     changing = filter(s -> !isempty(s.stance_changes), sways)
     definitions = [Definition("this = country, scope:law", "$(s.key)_weight", block(body(s.weight)...)) for s in sways]
+    for s in sways
+        push!(definitions, Definition("this = ig, scope:law, scope:sponsor, scope:amendment_candidate",
+            "$(s.key)_amenability_threshold", block(body(s.amenability_threshold)...)))
+    end
     for s in selecting
         push!(definitions, Definition("this = ig (sponsor), scope:law, scope:amendment_candidate",
             "$(s.key)_amendment_weight", block(body(s.selection.weight)...)))
@@ -354,8 +363,10 @@ function value_definitions(sways)
     push!(definitions,
         Definition("this = ig (sponsor), scope:law, scope:sway, scope:amendment_candidate", "bpm_sway_amendment_weight",
             sum_for_sway(selecting, s -> set("add", "$(s.key)_amendment_weight"))),
+        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_amenability_threshold",
+            sum_for_sway(sways, s -> set("add", "$(s.key)_amenability_threshold"))),
         Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:target", "bpm_sway_stance_change",
-            sum_for_sway(changing, s -> set("add", "$(s.key)_stance_change"))),
+            toward_player_side(sum_for_sway(changing, s -> set("add", "$(s.key)_stance_change")))),
         Definition("this = law, scope:law, scope:sway, scope:sponsor", "bpm_sway_predict_amendment",
             sum_for_sway(selecting, predict_amendment)),
     )

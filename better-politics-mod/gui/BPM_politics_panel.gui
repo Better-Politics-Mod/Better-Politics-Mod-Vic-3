@@ -1553,7 +1553,7 @@ types politics_panel_types
 
 			hbox = {
 				spacing = 4
-				visible = "[Not(GetScriptedGui('bpm_ig_is_contributing_player').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', InterestGroup.GetCountry.GetLawBeingEnacted.MakeScope).End))]"
+				visible = "[Not(GetScriptedGui('bpm_ig_is_on_player_side').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', InterestGroup.GetCountry.GetLawBeingEnacted.MakeScope).End))]"
 
 				icon = {
 					size = { 24 24 }
@@ -1571,7 +1571,7 @@ types politics_panel_types
 
 			hbox = {
 				spacing = 4
-				visible = "[GetScriptedGui('bpm_ig_is_contributing_player').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', InterestGroup.GetCountry.GetLawBeingEnacted.MakeScope).End)]"
+				visible = "[GetScriptedGui('bpm_ig_is_on_player_side').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', InterestGroup.GetCountry.GetLawBeingEnacted.MakeScope).End)]"
 
 				icon = {
 					size = { 24 24 }
@@ -1784,7 +1784,7 @@ types politics_panel_types
 		}
 
 		textbox = {
-			visible = "[IsDataModelEmpty(Law.GetAllAmendments)]"
+			visible = "[And(IsDataModelEmpty(Law.GetAllAmendments), IsDataModelEmpty(GetPlayer.MakeScope.GetList('bpm_awaited_amendment_sways')))]"
 			autoresize = yes
 			default_format = "#weak"
 			text = "BPM_ENACTMENT_NO_CURRENT_AMENDMENTS"
@@ -1809,6 +1809,18 @@ types politics_panel_types
 							texture = "[InterestGroup.GetTexture]"
 						}
 					}
+				}
+			}
+		}
+
+		vbox = {
+			visible = "[Not(IsDataModelEmpty(GetPlayer.MakeScope.GetList('bpm_awaited_amendment_sways')))]"
+			layoutpolicy_horizontal = expanding
+			spacing = 2
+			datamodel = "[GetPlayer.MakeScope.GetList('bpm_awaited_amendment_sways')]"
+			item = {
+				bpm_enactment_awaited_amendment = {
+					datacontext = "[Scope.GetScriptContainer]"
 				}
 			}
 		}
@@ -1841,7 +1853,141 @@ types politics_panel_types
 			}
 		}
 
+		widget = { size = { 5 10 } }
+
+		bpm_docket_section_header = {
+			tooltip = "BPM_SWAY_LOG_HEADER_TT"
+			blockoverride "text" {
+				text = "BPM_SWAY_LOG_HEADER"
+			}
+		}
+
+		textbox = {
+			visible = "[IsDataModelEmpty(GetPlayer.MakeScope.GetList('bpm_played_sways'))]"
+			autoresize = yes
+			default_format = "#weak"
+			text = "BPM_SWAY_LOG_EMPTY"
+		}
+
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 2
+			datamodel = "[GetPlayer.MakeScope.GetList('bpm_played_sways')]"
+			item = {
+				bpm_sway_log_row = {
+					datacontext = "[Scope.GetScriptContainer]"
+				}
+			}
+		}
+
 		expand = {}
+	}
+
+	type bpm_enactment_awaited_amendment = vbox {
+		visible = "[Not(GreaterThan_int32(GetDataModelSize(Law.GetAllAmendments), FixedPointToInt(ScriptContainer.MakeScope.Var('bpm_sway_amendments_before').GetValue)))]"
+		layoutpolicy_horizontal = expanding
+
+		bpm_enactment_amendment_row = {
+			datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_amendment').GetAmendmentType]"
+			blockoverride "sponsor" {
+				icon = {
+					datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_target').GetInterestGroup]"
+					size = { 26 26 }
+					texture = "[InterestGroup.GetTexture]"
+				}
+			}
+		}
+	}
+
+	type bpm_sway_log_row = vbox {
+		layoutpolicy_horizontal = expanding
+		margin = { 10 4 }
+		spacing = 2
+		tooltip = "BPM_SWAY_LOG_ROW_TT"
+
+		background = {
+			using = entry_bg_simple
+		}
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 8
+
+			textbox = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = left|nobaseline
+				elide = right
+				default_format = "#title"
+				text = "BPM_SWAY_LOG_NAME"
+			}
+
+			textbox = {
+				autoresize = yes
+				align = right|nobaseline
+				default_format = "#weak"
+				text = "BPM_SWAY_LOG_DATE"
+			}
+		}
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 5
+
+			icon = {
+				datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_sponsor').GetInterestGroup]"
+				size = { 26 26 }
+				texture = "[InterestGroup.GetTexture]"
+			}
+
+			textbox = {
+				datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_sponsor').GetInterestGroup]"
+				layoutpolicy_horizontal = expanding
+				size = { 0 26 }
+				align = left|nobaseline
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+
+			icon = {
+				size = { 20 20 }
+				texture = "gfx/interface/icons/generic_icons/arrow_right.dds"
+			}
+
+			icon = {
+				datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_target').GetInterestGroup]"
+				size = { 26 26 }
+				texture = "[InterestGroup.GetTexture]"
+			}
+
+			textbox = {
+				datacontext = "[ScriptContainer.MakeScope.Var('bpm_sway_target').GetInterestGroup]"
+				layoutpolicy_horizontal = expanding
+				size = { 0 26 }
+				align = left|nobaseline
+				elide = right
+				text = "[InterestGroup.GetNameNoFormatting]"
+			}
+		}
+
+		hbox = {
+			layoutpolicy_horizontal = expanding
+			spacing = 8
+
+			textbox = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 24 }
+				align = left|nobaseline
+				elide = right
+				text = "[AddLocalizationIf(ScriptContainer.MakeScope.Var('bpm_sway_amendment').IsSet, 'BPM_SWAY_LOG_AMENDMENT_NAME')]"
+			}
+
+			textbox = {
+				autoresize = yes
+				align = right|nobaseline
+				text = "BPM_SWAY_LOG_VOTES_CHANGE"
+			}
+		}
 	}
 
 	type bpm_enactment_amendment_row = hbox {
@@ -1931,6 +2077,46 @@ types politics_panel_types
 		}
 	}
 
+	type bpm_sway_support_card = bpm_sway_card {
+		blockoverride "card_tint" {
+			background = {
+				texture = "gfx/interface/backgrounds/white.dds"
+				using = color_green_approval
+				alpha = 0.6
+				using = frame_small_mask
+			}
+		}
+		blockoverride "card_name" {
+			text = "BPM_SWAY_SIDE_SUPPORT_NAME"
+		}
+		blockoverride "card_desc" {
+			text = "BPM_SWAY_SIDE_SUPPORT_DESC"
+		}
+		blockoverride "onclick" {
+			onclick = "[GetScriptedGui('bpm_sway_select_support').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+		}
+	}
+
+	type bpm_sway_oppose_card = bpm_sway_card {
+		blockoverride "card_tint" {
+			background = {
+				texture = "gfx/interface/backgrounds/white.dds"
+				using = color_red_disapproval
+				alpha = 0.6
+				using = frame_small_mask
+			}
+		}
+		blockoverride "card_name" {
+			text = "BPM_SWAY_SIDE_OPPOSE_NAME"
+		}
+		blockoverride "card_desc" {
+			text = "BPM_SWAY_SIDE_OPPOSE_DESC"
+		}
+		blockoverride "onclick" {
+			onclick = "[GetScriptedGui('bpm_sway_select_oppose').Execute(GuiScope.SetRoot(GetPlayer.MakeScope).End)]"
+		}
+	}
+
 	type bpm_sway_card = widget {
 		size = { 225 320 }
 
@@ -1940,9 +2126,13 @@ types politics_panel_types
 			using = frame_small_mask
 		}
 
+		block "card_tint" {}
+
 		default_header_clean = {
 			blockoverride "text" {
-				text = "[Localize(Concatenate(Scope.GetFlagName, '_name'))]"
+				block "card_name" {
+					text = "[Localize(Concatenate(Scope.GetFlagName, '_name'))]"
+				}
 			}
 			blockoverride "header_mask" {
 				using = frame_small_mask_top
@@ -1971,7 +2161,9 @@ types politics_panel_types
 				}
 
 				textbox = {
-					text = "[Localize(Concatenate(Scope.GetFlagName, '_desc'))]"
+					block "card_desc" {
+						text = "[Localize(Concatenate(Scope.GetFlagName, '_desc'))]"
+					}
 					align = hcenter|nobaseline
 					default_format = "#instruction"
 					margin_top = 10

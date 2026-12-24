@@ -1,3 +1,12 @@
+ Before any sway can be played, the player's hand holds two special cards: "Support" (green) and "Oppose" (red).
+ They have no sponsor and no target. Clicking one picks the player's side until the enactment ends, and the sways replace the two cards.
+ Every sway is played for that side, so these requirements are added to every sway and must not be written in its definition:
+  * the sponsor strongly supports the law (strongly opposes it on the Oppose side)
+  * the target would move toward the player's side if the sway were played on it (changes beyond the -2 to 2 range count)
+  * the target is not already strongly on the player's side
+  * the target meets the sway's amenability_threshold
+ would_sponsor and can_be_target are additional requirements on top of those.
+
  Sways are selected at random amongst the possible ones based on the weight; three of them are in the player's hand at any time.
                                                                            ^ (this is probably incorrect punctuation)
  The player selects the card, it moves to the middle of the enactment panel, then IGs which cannot be selected as a sponsor are greyed out
@@ -31,15 +40,17 @@ add_amendment_sway = {
 		weight = {
 			value = bpm_ig_amendment_stance_value  stance on the amendment's parent law (-2 to 2); without a parent law: 2 if the IG would sponsor it, otherwise 0
 			add = {
-				value = owner.bpm_predicted_support_change_from_amendment  how much the law support would change from having that amendment, calculated as if its weight was 2, then multiplied by its actual weight
+				value = owner.bpm_predicted_support_change_from_amendment  how much the law support would change from having that amendment, calculated as if its weight was 2, then multiplied by its actual weight; on the Oppose side lost votes count as positive
 				multiply = bpm_amendment_concessiveness_from_level  value that's different based on the concessiveness level of the sponsor IG (0,2,4,8)
 			}
 		}
 	}
 	
 	 whether it is possible for this sway to appear in the bottom cards
+	 bpm_player_opposes_enactment = no / yes limits the sway to the Support / Oppose side
 	 this = country, scope:law
 	possible = {
+		bpm_player_opposes_enactment = no
 		currently_enacting_law ?= {
 			any_possible_amendment_type = { bpm_amendment_is_sway_candidate = yes }
 		}
@@ -64,10 +75,6 @@ add_amendment_sway = {
 				bpm_ig_enactment_is_edict_and_ig_is_decreer = yes
 			}
 		}
-		custom_tooltip = {
-			text = BPM_SWAY_REQ_STRONG_SUPPORT
-			bpm_ig_law_support_total_value >= 2
-		}
 	}
 	 cannot sponsor if no amendment can be selected with this sponsor
 	would_sponsor_amendment_check = yes
@@ -79,14 +86,14 @@ add_amendment_sway = {
 			text = BPM_SWAY_REQ_CAN_VOTE
 			bpm_ig_can_vote_on_law = yes
 		}
-		custom_tooltip = {
-			text = BPM_SWAY_REQ_NO_STRONG_SUPPORT
-			bpm_ig_law_support_total_value < 2
-		}
-		custom_tooltip = {
-			text = BPM_SWAY_REQ_LIKES_AMENDMENT
-			bpm_ig_amendment_stance_value > 0
-		}
+	}
+
+	 how willing the target must be to accept the sway (0 to 100); no threshold if it is left out
+	 compared to concessiveness if the target is already on the player's side, otherwise to amenability
+	 both are calculated from the point of view of the player's side
+	 this = ig, scope:amendment_candidate = amendment_type, scope:sponsor = ig
+	amenability_threshold = {
+		value = 25
 	}
 
 	 effect when the player confirms the sway; selected amendments are added / removed here
@@ -95,7 +102,7 @@ add_amendment_sway = {
 		currently_enacting_law ?= {
 			add_amendment = {
 				type = scope:amendment_candidate
-				sponsor = scope:sponsor
+				sponsor = scope:target
 			}
 		}
 	}
@@ -116,6 +123,7 @@ add_amendment_sway = {
 	}
 
 	 can be defined several times; the change is fixed when the sway is played and lasts until the enactment ends
+	 a positive value moves the IG toward the player's side: value = 1 means +1 on the Support side and -1 on the Oppose side
 	 law_stance_change = {
 		 this = ig, scope:target = ig (target)
 		 trigger = {

@@ -36,8 +36,46 @@ bpm_amendment_is_sway_removal_candidate = {
 
 # this = country
 bpm_player_opposes_enactment = {
-	NOT = { exists = scope:ignore_player_side }
 	var:bpm_sway_side ?= flag:oppose
+}
+
+# this = country
+bpm_sways_are_against_law = {
+	NOT = { exists = scope:ignore_player_side }
+	trigger_if = {
+		limit = { exists = scope:sway }
+		bpm_sway_is_against_law = yes
+	}
+	trigger_else = {
+		bpm_player_opposes_enactment = yes
+	}
+}
+
+# this = country
+bpm_sway_was_played = {
+	has_variable_list = bpm_played_sways
+	any_in_list = {
+		variable = bpm_played_sways
+		var:bpm_sway_type = flag:$sway$
+	}
+}
+
+# this = ig, scope:law, scope:sway
+bpm_ig_can_sponsor_automatic_sway = {
+	is_marginal = no
+	bpm_interest_group_is_activated = yes
+	bpm_sway_automatic_sponsor_weight > 0
+	bpm_ig_can_sponsor_sway = yes
+	bpm_ig_automatic_sway_targets > 0
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
+bpm_ig_can_be_target_of_automatic_sway = {
+	is_marginal = no
+	bpm_interest_group_is_activated = yes
+	NOT = { this = scope:sponsor }
+	bpm_sway_automatic_target_weight > 0
+	bpm_ig_can_be_swayed = yes
 }
 
 # this = ig
@@ -49,7 +87,7 @@ bpm_ig_is_on_player_side = {
 bpm_ig_stance_is_against_player_side = {
 	trigger_if = {
 		limit = {
-			owner = { bpm_player_opposes_enactment = yes }
+			owner = { bpm_sways_are_against_law = yes }
 		}
 		supports_law = yes
 	}
@@ -62,7 +100,7 @@ bpm_ig_stance_is_against_player_side = {
 bpm_ig_stance_is_strongly_against_player_side = {
 	trigger_if = {
 		limit = {
-			owner = { bpm_player_opposes_enactment = yes }
+			owner = { bpm_sways_are_against_law = yes }
 		}
 		strongly_supports_law = yes
 	}
@@ -75,7 +113,7 @@ bpm_ig_stance_is_strongly_against_player_side = {
 bpm_ig_stance_gap_blocks_player_side = {
 	trigger_if = {
 		limit = {
-			owner = { bpm_player_opposes_enactment = yes }
+			owner = { bpm_sways_are_against_law = yes }
 		}
 		OR = {
 			AND = {

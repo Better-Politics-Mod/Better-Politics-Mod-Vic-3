@@ -13,9 +13,13 @@ const BOM = '\ufeff'
 
 const SWAY_KEYS = Set([
     "possible", "weight", "amendment_selection", "would_sponsor", "would_sponsor_amendment_check",
-    "can_be_target", "amenability_threshold", "law_stance_change", "on_confirm", "effect", "sponsor_effect", "target_effect",
+    "can_be_target", "amenability_threshold", "law_stance_changes", "on_confirm", "effect", "sponsor_effect", "target_effect",
+    "automatic", "side", "automatic_sponsor_weight", "automatic_target_weight",
 ])
-const REPEATABLE_KEYS = Set(["law_stance_change"])
+const AUTOMATIC_KEYS = ["side", "automatic_sponsor_weight", "automatic_target_weight"]
+const SIDES = ["support", "oppose", "player", "opponent"]
+const NO_AUTOMATIC_SWAY_WEIGHT = 100
+const PLAYED_SWAY_SCOPE = "scope:ongoing_sway"
 const PASSING_EFFECTS = ["effect", "sponsor_effect", "target_effect"]
 
 struct AmendmentList
@@ -132,18 +136,25 @@ struct StanceChange
     value::Node
 end
 
+struct Automatic
+    side::String
+    sponsor_weight::Node
+    target_weight::Node
+end
+
 struct Sway
     key::String
     possible::Block
     weight::Node
     would_sponsor::Block
     can_be_target::Block
-    amenability_threshold::Node
+    amenability_threshold::Union{Node, Nothing}
     selection::Union{AmendmentSelection, Nothing}
     needs_amendment::Bool
     stance_changes::Vector{StanceChange}
     on_confirm::Block
     passing_effects::Dict{String, Block}
+    automatic::Union{Automatic, Nothing}
 end
 
 always() = Block(Any[Field("always", "=", Scalar("yes"), 0)])
@@ -189,11 +200,48 @@ function build_selection(fields, place)
     return AmendmentSelection(from.text, field(inner, "weight", place))
 end
 
+check_ongoing(value::Scalar, place) =
+    for m in eachmatch(r"\bscope:(law|amendment_candidate|predicted_amendment)\b", value.text)
+        fail("$place: '$(m.match)' is not available, the change applies for as long as the sway is played")
+    end
+check_ongoing(value::Block, place) = foreach(item -> check_ongoing(item, place), value.items)
+function check_ongoing(item::Field, place)
+    check_ongoing(Scalar(item.key), place)
+    check_ongoing(item.value, place)
+end
+
+function build_stance_changes(fields, place)
+    haskey(fields, "law_stance_changes") || return StanceChange[]
+    place = "$place, law_stance_changes"
+    changes = block_field(fields, "law_stance_changes", place)
+    check_ongoing(changes, place)
+    inner = index_fields(changes, Set(["change"]), place; repeatable = Set(["change"]))
+    return [build_stance_change(node, place) for node in get(inner, "change", Node[])]
+end
+
 function build_stance_change(node, place)
-    place = "$place, law_stance_change"
-    node isa Block || fail("$place: must be a block")
+    node isa Block || fail("$place: 'change' must be a block")
     inner = index_fields(node, Set(["trigger", "value"]), place)
     return StanceChange(block_field(inner, "trigger", place, always()), field(inner, "value", place))
+end
+
+function build_automatic(fields, place)
+    if !bool_field(fields, "automatic", place)
+        for key in AUTOMATIC_KEYS
+            haskey(fields, key) && fail("$place: '$key' needs 'automatic = yes'")
+        end
+        return nothing
+    end
+    haskey(fields, "weight") || fail("$place: an automatic sway needs a 'weight', compared each month to the other automatic sways and to $NO_AUTOMATIC_SWAY_WEIGHT for nothing happening")
+    haskey(fields, "amendment_selection") && !bool_field(fields, "would_sponsor_amendment_check", place) &&
+        fail("$place: an automatic sway with an 'amendment_selection' needs 'would_sponsor_amendment_check = yes'")
+    side = field(fields, "side", place, Scalar("player"))
+    side isa Scalar && side.text in SIDES || fail("$place: 'side' must be one of $(join(SIDES, ", "))")
+    return Automatic(
+        side.text,
+        field(fields, "automatic_sponsor_weight", place, Scalar("1")),
+        field(fields, "automatic_target_weight", place, Scalar("1")),
+    )
 end
 
 function build_sway(item, file)
@@ -201,7 +249,7 @@ function build_sway(item, file)
     place = "$file, $(item.key)"
     occursin(r"^[A-Za-z]\w*$", item.key) || fail("$place: not a valid sway name")
     item.value isa Block || fail("$place: a sway must be a block")
-    fields = index_fields(item.value, SWAY_KEYS, place; repeatable = REPEATABLE_KEYS)
+    fields = index_fields(item.value, SWAY_KEYS, place)
 
     selection = build_selection(fields, place)
     needs_amendment = bool_field(fields, "would_sponsor_amendment_check", place)
@@ -215,12 +263,13 @@ function build_sway(item, file)
         field(fields, "weight", place, Scalar("1")),
         block_field(fields, "would_sponsor", place, always()),
         block_field(fields, "can_be_target", place, always()),
-        field(fields, "amenability_threshold", place, Scalar("0")),
+        haskey(fields, "amenability_threshold") ? field(fields, "amenability_threshold", place) : nothing,
         selection,
         needs_amendment,
-        [build_stance_change(node, place) for node in get(fields, "law_stance_change", Node[])],
+        build_stance_changes(fields, place),
         block_field(fields, "on_confirm", place, Block()),
         filter(effect -> !isempty(effect.second.items), effects),
+        build_automatic(fields, place),
     )
 end
 
@@ -252,7 +301,8 @@ block(items...) = Block(Any[items...])
 body(value::Block) = value.items
 body(value::Scalar) = Any[set("value", value)]
 
-is_sway(sway) = set("scope:sway", "flag:$(sway.key)")
+is_automatic(sway) = sway.automatic !== nothing
+is_sway(s; sway = "scope:sway") = set(sway, "flag:$(s.key)")
 in_hand(sway) = set("is_target_in_variable_list", hand_entry(sway))
 hand_entry(sway) = block(set("name", "bpm_sway_hand"), set("target", "flag:$(sway.key)"))
 save_as(name) = set("save_temporary_scope_as", name)
@@ -263,22 +313,17 @@ function is_any_sway(sways)
     return block(set("OR", block((is_sway(s) for s in sways)...)))
 end
 
-function for_sway(sways, condition)
-    isempty(sways) && return block(set("always", false))
+function for_sway(sways, items; otherwise = set("always", false))
+    isempty(sways) && return block(otherwise)
     branches = map(enumerate(sways)) do (i, s)
-        set(i == 1 ? "trigger_if" : "trigger_else_if", block(set("limit", block(is_sway(s))), condition(s)))
+        set(i == 1 ? "trigger_if" : "trigger_else_if", block(set("limit", block(is_sway(s))), items(s)...))
     end
-    return block(branches..., set("trigger_else", block(set("always", false))))
+    return block(branches..., set("trigger_else", block(otherwise)))
 end
 
-if_sway(sway, items...) = set("if", block(set("limit", block(is_sway(sway))), items...))
+if_sway(s, items...; sway = "scope:sway") = set("if", block(set("limit", block(is_sway(s; sway))), items...))
 
-sum_for_sway(sways, item) = block(set("value", 0), (if_sway(s, item(s)) for s in sways)...)
-
-function toward_player_side(value)
-    length(value.items) == 1 && return value
-    return block(value.items..., set("multiply", "owner.bpm_sway_side_sign"))
-end
+sum_for_sway(sways, item; sway = "scope:sway") = block(set("value", 0), (if_sway(s, item(s); sway) for s in sways)...)
 
 amendment_list(sway) = AMENDMENT_LISTS[sway.selection.from]
 
@@ -309,8 +354,18 @@ function stance_change_value(sway)
         set("if", block(set("limit", change.trigger), set("add", change.value)))
         for change in sway.stance_changes
     )
-    return block(set("value", 0), changes...)
+    side = is_automatic(sway) ? sway.automatic.side : "player"
+    signs = Field[]
+    side in ("oppose", "opponent") && push!(signs, set("multiply", -1))
+    side in ("player", "opponent") && push!(signs, set("multiply", "owner.bpm_player_side_sign"))
+    return block(set("value", 0), changes..., signs...)
 end
+
+in_played_sway(text::String) =
+    replace(text, r"\bscope:(sponsor|target)\b" => SubstitutionString("$PLAYED_SWAY_SCOPE.var:bpm_sway_\\1"))
+in_played_sway(value::Scalar) = Scalar(in_played_sway(value.text))
+in_played_sway(value::Block) = Block(Any[in_played_sway(item) for item in value.items])
+in_played_sway(item::Field) = Field(in_played_sway(item.key), item.operator, in_played_sway(item.value), item.line)
 
 struct Definition
     scopes::String
@@ -318,28 +373,27 @@ struct Definition
     value::Node
 end
 
+against_law(sway) = sway.automatic.side in ("support", "oppose") ? set("always", sway.automatic.side == "oppose") :
+    set("bpm_player_opposes_enactment", sway.automatic.side == "player")
+
 function trigger_definitions(sways)
     selecting = filter(s -> s.selection !== nothing, sways)
-    definitions = Definition[]
-    for s in sways
-        push!(definitions,
-            Definition("this = country, scope:law", "$(s.key)_possible", s.possible),
-            Definition("this = ig, scope:law", "$(s.key)_would_sponsor", s.would_sponsor),
-            Definition("this = ig, scope:law, scope:sponsor, scope:amendment_candidate", "$(s.key)_can_be_target", s.can_be_target),
-        )
-    end
+    sided = filter(s -> is_automatic(s) && s.automatic.side != "player", sways)
+    definitions = [Definition("this = country, scope:law", "$(s.key)_possible", s.possible) for s in sways]
     push!(definitions,
         Definition("this = ig, scope:law, scope:sway", "bpm_sway_would_sponsor",
-            for_sway(sways, s -> set("$(s.key)_would_sponsor", true))),
+            for_sway(sways, s -> s.would_sponsor.items)),
         Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_can_be_target",
-            for_sway(sways, s -> set("$(s.key)_can_be_target", true))),
+            for_sway(sways, s -> s.can_be_target.items)),
+        Definition("this = country, scope:sway", "bpm_sway_is_against_law",
+            for_sway(sided, s -> [against_law(s)]; otherwise = set("bpm_player_opposes_enactment", true))),
         Definition("scope:sway", "bpm_sway_needs_amendment",
             is_any_sway(filter(s -> s.needs_amendment, sways))),
         Definition("scope:law, scope:sway, scope:sponsor", "bpm_sway_has_amendment_candidate",
-            for_sway(selecting, s -> set("scope:law", block(set("any_$(s.selection.from)", block(
+            for_sway(selecting, s -> [set("scope:law", block(set("any_$(s.selection.from)", block(
                 set(amendment_list(s).candidate, true),
                 set(amendment_weight(s), 0; operator = ">"),
-            )))))),
+            ))))])),
     )
     return definitions
 end
@@ -347,77 +401,80 @@ end
 function value_definitions(sways)
     selecting = filter(s -> s.selection !== nothing, sways)
     changing = filter(s -> !isempty(s.stance_changes), sways)
-    definitions = [Definition("this = country, scope:law", "$(s.key)_weight", block(body(s.weight)...)) for s in sways]
-    for s in sways
-        push!(definitions, Definition("this = ig, scope:law, scope:sponsor, scope:amendment_candidate",
-            "$(s.key)_amenability_threshold", block(body(s.amenability_threshold)...)))
-    end
-    for s in selecting
-        push!(definitions, Definition("this = ig (sponsor), scope:law, scope:amendment_candidate",
-            "$(s.key)_amendment_weight", block(body(s.selection.weight)...)))
-    end
-    for s in changing
-        push!(definitions, Definition("this = ig, scope:law, scope:sponsor, scope:target",
-            "$(s.key)_stance_change", stance_change_value(s)))
-    end
-    push!(definitions,
+    demanding = filter(s -> s.amenability_threshold !== nothing, sways)
+    automatic = filter(is_automatic, sways)
+    return [
         Definition("this = ig (sponsor), scope:law, scope:sway, scope:amendment_candidate", "bpm_sway_amendment_weight",
-            sum_for_sway(selecting, s -> set("add", "$(s.key)_amendment_weight"))),
+            sum_for_sway(selecting, s -> set("add", s.selection.weight))),
+        Definition("this = ig (sponsor), scope:law, scope:sway", "bpm_sway_automatic_sponsor_weight",
+            sum_for_sway(automatic, s -> set("add", s.automatic.sponsor_weight))),
+        Definition("this = ig (target), scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_automatic_target_weight",
+            sum_for_sway(automatic, s -> set("add", s.automatic.target_weight))),
         Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_amenability_threshold",
-            sum_for_sway(sways, s -> set("add", "$(s.key)_amenability_threshold"))),
+            sum_for_sway(demanding, s -> set("add", s.amenability_threshold))),
         Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:target", "bpm_sway_stance_change",
-            toward_player_side(sum_for_sway(changing, s -> set("add", "$(s.key)_stance_change")))),
+            sum_for_sway(changing, s -> set("add", stance_change_value(s)))),
+        Definition("this = ig, $PLAYED_SWAY_SCOPE", "bpm_ongoing_sway_stance_change",
+            sum_for_sway(changing, s -> set("add", in_played_sway(stance_change_value(s))); sway = "$PLAYED_SWAY_SCOPE.var:bpm_sway_type")),
+        Definition("this = container", "bpm_played_sway_has_stance_changes",
+            sum_for_sway(changing, s -> set("add", 1); sway = "var:bpm_sway_type")),
         Definition("this = law, scope:law, scope:sway, scope:sponsor", "bpm_sway_predict_amendment",
             sum_for_sway(selecting, predict_amendment)),
-    )
-    return definitions
+    ]
 end
 
 function effect_definitions(sways)
     draw(s) = set("1", block(
         set("trigger", block(set("NOT", block(in_hand(s))), set("$(s.key)_possible", true))),
-        set("modifier", block(set("value", "$(s.key)_weight"))),
+        set("modifier", block(body(s.weight)...)),
         set("add_to_variable_list", hand_entry(s)),
     ))
     discard(s) = set("if", block(
         set("limit", block(in_hand(s), set("$(s.key)_possible", false))),
         set("remove_list_variable", hand_entry(s)),
     ))
+    in_running(s) = block(set("name", "bpm_playable_automatic_sways"), set("target", "flag:$(s.key)"))
+    check(s) = set("if", block(
+        set("limit", block(
+            (s.automatic.side in ("player", "opponent") ? [set("has_variable", "bpm_sway_side")] : [])...,
+            set("NOT", block(set("bpm_sway_was_played", block(set("sway", s.key))))),
+            set("$(s.key)_possible", true),
+        )),
+        set("bpm_check_automatic_sway", block(set("sway", s.key))),
+    ))
+    roll(s) = set("0", block(
+        set("trigger", block(set("is_target_in_local_variable_list", in_running(s)))),
+        set("modifier", block(set("add", s.weight))),
+        set("bpm_play_automatic_sway", block(set("sway", s.key))),
+    ))
     function passing(s)
         run = Any[]
-        haskey(s.passing_effects, "effect") && push!(run, set("$(s.key)_effect", true))
-        haskey(s.passing_effects, "sponsor_effect") &&
-            push!(run, set("scope:sponsor", block(set("$(s.key)_sponsor_effect", true))))
-        haskey(s.passing_effects, "target_effect") &&
-            push!(run, set("scope:target", block(set("$(s.key)_target_effect", true))))
+        haskey(s.passing_effects, "effect") && append!(run, s.passing_effects["effect"].items)
+        haskey(s.passing_effects, "sponsor_effect") && push!(run, set("scope:sponsor", s.passing_effects["sponsor_effect"]))
+        haskey(s.passing_effects, "target_effect") && push!(run, set("scope:target", s.passing_effects["target_effect"]))
         return if_sway(s, run...)
     end
 
-    definitions = Definition[]
-    scopes = Dict("effect" => "this = country", "sponsor_effect" => "this = ig (sponsor)", "target_effect" => "this = ig (target)")
-    for s in sways, key in PASSING_EFFECTS
-        haskey(s.passing_effects, key) || continue
-        push!(definitions, Definition("$(scopes[key]), scope:law, scope:sponsor, scope:target", "$(s.key)_$key", s.passing_effects[key]))
-    end
     confirming = filter(s -> !isempty(s.on_confirm.items), sways)
-    for s in confirming
-        push!(definitions, Definition("this = country, scope:law, scope:sponsor, scope:target, scope:amendment_candidate",
-            "$(s.key)_on_confirm", s.on_confirm))
-    end
     selecting = filter(s -> s.selection !== nothing, sways)
     affecting = filter(s -> !isempty(s.passing_effects), sways)
-    push!(definitions,
+    automatic = filter(is_automatic, sways)
+    manual = filter(!is_automatic, sways)
+    return [
         Definition("this = country, scope:law", "bpm_draw_sway",
-            isempty(sways) ? block() : block(set("random_list", block((draw(s) for s in sways)...)))),
-        Definition("this = country, scope:law", "bpm_discard_impossible_sways", block((discard(s) for s in sways)...)),
+            isempty(manual) ? block() : block(set("random_list", block((draw(s) for s in manual)...)))),
+        Definition("this = country, scope:law", "bpm_discard_impossible_sways", block((discard(s) for s in manual)...)),
+        Definition("this = country, scope:law", "bpm_check_automatic_sways", block((check(s) for s in automatic)...)),
+        Definition("this = country, scope:law", "bpm_roll_automatic_sways",
+            isempty(automatic) ? block() :
+            block(set("random_list", block(set("$NO_AUTOMATIC_SWAY_WEIGHT", block()), (roll(s) for s in automatic)...)))),
         Definition("this = law, scope:law, scope:sway, scope:sponsor", "bpm_sway_predict_amendment_effect",
             block((if_sway(s, predict_amendment(s)) for s in selecting)...)),
         Definition("this = country, scope:law, scope:sway, scope:sponsor, scope:target", "bpm_sway_passing_effects",
             block((passing(s) for s in affecting)...)),
         Definition("this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:amendment_candidate", "bpm_sway_on_confirm",
-            block((if_sway(s, set("$(s.key)_on_confirm", true)) for s in confirming)...)),
-    )
-    return definitions
+            block((if_sway(s, s.on_confirm.items...) for s in confirming)...)),
+    ]
 end
 
 # ================================ Writing ================================
@@ -486,7 +543,7 @@ function generate(folder, mod)
         println("wrote ", relpath(path))
     end
     println(length(sways), " sway(s): ", join((s.key for s in sways), ", "))
-    for s in sways, key in ("$(s.key)_name", "$(s.key)_desc")
+    for s in sways, key in (is_automatic(s) ? ("$(s.key)_name",) : ("$(s.key)_name", "$(s.key)_desc"))
         key in known || println(stderr, "warning: no English localization for ", key)
     end
 end

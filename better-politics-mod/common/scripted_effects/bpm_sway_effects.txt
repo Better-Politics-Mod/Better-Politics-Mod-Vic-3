@@ -97,12 +97,7 @@ bpm_preview_selected_sway = {
 # this = country
 bpm_play_selected_sway = {
 	bpm_save_selected_sway_scopes = yes
-	hidden_effect = {
-		bpm_record_played_sway = yes
-		bpm_apply_sway_stance_changes = yes
-	}
-	scope:predicted_amendment ?= { save_scope_as = amendment_candidate }
-	bpm_sway_on_confirm = yes
+	bpm_carry_out_sway = yes
 	hidden_effect = {
 		remove_list_variable = { name = bpm_sway_hand target = scope:sway }
 		bpm_clear_sway_selection = yes
@@ -111,16 +106,84 @@ bpm_play_selected_sway = {
 	}
 }
 
-# this = country, scope:law, scope:sway, scope:sponsor, scope:target
-bpm_apply_sway_stance_changes = {
-	every_interest_group = {
-		limit = { NOT = { bpm_sway_stance_change = 0 } }
-		if = {
-			limit = { has_variable = bpm_support_from_sways }
-			change_variable = { name = bpm_support_from_sways add = bpm_sway_stance_change }
+# this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_carry_out_sway = {
+	hidden_effect = { bpm_record_played_sway = yes }
+	scope:predicted_amendment ?= { save_scope_as = amendment_candidate }
+	bpm_sway_on_confirm = yes
+}
+
+# this = country
+bpm_try_automatic_sways = {
+	if = {
+		limit = {
+			is_player = yes
+			enacting_any_law = yes
 		}
-		else = {
-			set_variable = { name = bpm_support_from_sways value = bpm_sway_stance_change }
+		currently_enacting_law = { save_scope_as = law }
+		bpm_check_automatic_sways = yes
+		bpm_roll_automatic_sways = yes
+		clear_local_variable_list = bpm_playable_automatic_sways
+		bpm_refresh_sway_hand = yes
+	}
+}
+
+# this = country
+bpm_save_automatic_sway_scope = {
+	set_local_variable = { name = bpm_automatic_sway value = flag:$sway$ }
+	local_var:bpm_automatic_sway = { save_scope_as = sway }
+}
+
+# this = country, scope:law
+bpm_check_automatic_sway = {
+	bpm_save_automatic_sway_scope = { sway = $sway$ }
+	if = {
+		limit = {
+			any_interest_group = { bpm_ig_can_sponsor_automatic_sway = yes }
+		}
+		add_to_local_variable_list = { name = bpm_playable_automatic_sways target = scope:sway }
+	}
+}
+
+# this = country, scope:law
+bpm_play_automatic_sway = {
+	bpm_save_automatic_sway_scope = { sway = $sway$ }
+	ordered_interest_group = {
+		limit = { bpm_ig_can_sponsor_automatic_sway = yes }
+		order_by = bpm_sway_automatic_sponsor_weight
+		position = 0
+		check_range_bounds = no
+		save_scope_as = sponsor
+	}
+	scope:law = { bpm_sway_predict_amendment_effect = yes }
+	scope:predicted_amendment ?= { save_scope_as = amendment_candidate }
+	ordered_interest_group = {
+		limit = { bpm_ig_can_be_target_of_automatic_sway = yes }
+		order_by = bpm_sway_automatic_target_weight
+		position = 0
+		check_range_bounds = no
+		save_scope_as = target
+	}
+	bpm_carry_out_sway = yes
+	bpm_automatic_sway_message = { sway = $sway$ }
+	bpm_update_enactment_gui = yes
+}
+
+# this = country, scope:sponsor, scope:target, scope:predicted_amendment
+bpm_automatic_sway_message = {
+	if = {
+		limit = { exists = scope:predicted_amendment }
+		send_interface_message = {
+			title = $sway$_name
+			desc = BPM_AUTOMATIC_SWAY_AMENDMENT_MESSAGE
+			icon = "gfx/interface/icons/notification_icons/laws.dds"
+		}
+	}
+	else = {
+		send_interface_message = {
+			title = $sway$_name
+			desc = BPM_AUTOMATIC_SWAY_MESSAGE
+			icon = "gfx/interface/icons/notification_icons/laws.dds"
 		}
 	}
 }
@@ -204,9 +267,5 @@ bpm_clear_sways = {
 			destroy_container = yes
 		}
 		clear_variable_list = bpm_played_sways
-	}
-	every_interest_group = {
-		limit = { has_variable = bpm_support_from_sways }
-		remove_variable = bpm_support_from_sways
 	}
 }

@@ -16,13 +16,13 @@
  this predicted amendment also is passed to the can_be_target and at this point,
  the IGs which can't be selected as a target are greyed out the player selects a target.
  then, a prediction of the stance change is shown with the typical directional gradient in the enactment panel.
- law stance change can come from two places (or both); amendment_selection and law_stance_change.
+ law stance change can come from two places (or both); amendment_selection and law_stance_changes.
  the former is based on the predicted amendment, the latter is merely a bespoke law stance change
  for any IG which meets a requirement (could be only the target if the trigger is this = scope:target).
  the prediction shows both changes combined or merely one if only one is defined in the sway definition.
 
  After changing a sway file, run: julia support-scripts/sways/generate_sways.jl
- Each sway needs the localization keys <sway>_name and <sway>_desc.
+ Each sway needs the localization keys <sway>_name and <sway>_desc (automatic sways only need <sway>_name).
 
 
  This sway adds an amendment
@@ -57,8 +57,36 @@ add_amendment_sway = {
 	}
 
 	 likelihood of this card ending up in the player's hand
+	 for an automatic sway: likelihood of being the one played this month, required (see automatic)
 	weight = {
 		value = 1
+	}
+
+	 an automatic sway never appears in the player's hand; the game plays it instead (default: no)
+	 every month during an enactment, one entry is picked at random by weight: one of the automatic sways which can be played, or nothing, which has a weight of 100
+	 example: with five automatic sways of weight 20 there is a 1/2 chance that nothing happens, and each sway has a 1/10 chance
+	 a sway can be played if its possible block is met and it has a valid sponsor and target; the others do not take part
+	 it then picks a sponsor and a target, is played, is added to the sway log and notifies the player
+	 it is played at most once per enactment, and nothing happens if there is no valid sponsor and target
+	 the sponsor and target must meet the same requirements as for a normal sway, for the side of the automatic sway
+	automatic = yes
+
+	 only for automatic sways: the side this sway is played for (default: player)
+	 support / oppose: for / against the law, even if the player has not picked a side yet
+	 player / opponent: the player's side / the other side, only once the player has picked a side
+	side = opponent
+
+	 only for automatic sways: the valid sponsor with the highest weight is picked; it must be > 0 (default: 1)
+	 only sponsors with at least one valid target are considered
+	 this = ig (sponsor)
+	automatic_sponsor_weight = {
+		value = ig_clout
+	}
+
+	 only for automatic sways: the valid target with the highest weight is picked; it must be > 0 (default: 1)
+	 this = ig (target), scope:sponsor = ig, scope:amendment_candidate = amendment_type
+	automatic_target_weight = {
+		value = ig_clout
 	}
 
 	 whether an IG can be the sponsor of this sway
@@ -122,18 +150,26 @@ add_amendment_sway = {
 
 	}
 
-	 can be defined several times; the change is fixed when the sway is played and lasts until the enactment ends
-	 a positive value moves the IG toward the player's side: value = 1 means +1 on the Support side and -1 on the Oppose side
-	 law_stance_change = {
-		 this = ig, scope:target = ig (target)
-		 trigger = {
-		 	bpm_ig_loves_lasagna = yes
-		 }
+	 for as long as the sway is played (until the enactment ends), each change applies to every IG for which its trigger is true
+	 nothing is fixed when the sway is played: a change stops when its trigger becomes false and resumes when it becomes true again
+	 the sway log shows which IGs are currently moved by each sway
+	 a target must gain from the sway at the moment it is played, so with only this block at least one trigger must be true for the target
+	 a positive value moves the IG toward the side of the sway: value = 1 means +1 on the Support side and -1 on the Oppose side
+	 triggers and values must not depend on law support or anything calculated from it (votes, amenability, concessiveness): this would be circular
+	 scope:sponsor and scope:target must be written here directly, they do not work inside a scripted trigger or script value used here
+	law_stance_changes = {
+		 can be defined several times
+		change = {
+			 this = ig, scope:sponsor = ig, scope:target = ig
+			trigger = {
+				bpm_ig_loves_lasagna = yes
+			}
 
-		 this = ig
-		 value = {
-		 	add = 1
-		 }
-	 }
+			 this = ig, scope:sponsor = ig, scope:target = ig
+			value = {
+				add = 1
+			}
+		}
+	}
 
 }

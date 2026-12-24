@@ -1,26 +1,4 @@
-﻿# this = country, scope:law, scope:sponsor, scope:target, scope:amendment_candidate
-add_amendment_sway_on_confirm = {
-	currently_enacting_law ?= {
-		add_amendment = {
-			type = scope:amendment_candidate
-			sponsor = scope:target
-		}
-	}
-}
-
-# this = country, scope:law, scope:sponsor, scope:target, scope:amendment_candidate
-remove_amendment_sway_on_confirm = {
-	currently_enacting_law ?= {
-		random_scope_amendment = {
-			limit = {
-				scope:amendment_candidate = type
-			}
-			remove_amendment = yes
-		}
-	}
-}
-
-# this = country, scope:law
+﻿# this = country, scope:law
 bpm_draw_sway = {
 	random_list = {
 		1 = {
@@ -34,7 +12,7 @@ bpm_draw_sway = {
 				add_amendment_sway_possible = yes
 			}
 			modifier = {
-				value = add_amendment_sway_weight
+				value = 1
 			}
 			add_to_variable_list = {
 				name = bpm_sway_hand
@@ -52,7 +30,7 @@ bpm_draw_sway = {
 				remove_amendment_sway_possible = yes
 			}
 			modifier = {
-				value = remove_amendment_sway_weight
+				value = 1
 			}
 			add_to_variable_list = {
 				name = bpm_sway_hand
@@ -88,6 +66,46 @@ bpm_discard_impossible_sways = {
 		remove_list_variable = {
 			name = bpm_sway_hand
 			target = flag:remove_amendment_sway
+		}
+	}
+}
+
+# this = country, scope:law
+bpm_check_automatic_sways = {
+	if = {
+		limit = {
+			NOT = {
+				bpm_sway_was_played = {
+					sway = wildcat_strike_sway
+				}
+			}
+			wildcat_strike_sway_possible = yes
+		}
+		bpm_check_automatic_sway = {
+			sway = wildcat_strike_sway
+		}
+	}
+}
+
+# this = country, scope:law
+bpm_roll_automatic_sways = {
+	random_list = {
+		100 = {}
+		0 = {
+			trigger = {
+				is_target_in_local_variable_list = {
+					name = bpm_playable_automatic_sways
+					target = flag:wildcat_strike_sway
+				}
+			}
+			modifier = {
+				add = {
+					value = 20
+				}
+			}
+			bpm_play_automatic_sway = {
+				sway = wildcat_strike_sway
+			}
 		}
 	}
 }
@@ -145,12 +163,24 @@ bpm_sway_on_confirm = {
 		limit = {
 			scope:sway = flag:add_amendment_sway
 		}
-		add_amendment_sway_on_confirm = yes
+		currently_enacting_law ?= {
+			add_amendment = {
+				type = scope:amendment_candidate
+				sponsor = scope:target
+			}
+		}
 	}
 	if = {
 		limit = {
 			scope:sway = flag:remove_amendment_sway
 		}
-		remove_amendment_sway_on_confirm = yes
+		currently_enacting_law ?= {
+			random_scope_amendment = {
+				limit = {
+					scope:amendment_candidate = type
+				}
+				remove_amendment = yes
+			}
+		}
 	}
 }

@@ -1,45 +1,3 @@
-flowcontainer = {
-	name = "state_effect_marker"
-	layer = layer_map_markers
-	max_update_rate = 8
-	datacontext = "[StateMarker.GetState]"
-	parentanchor = bottom|hcenter
-
-	flowcontainer = {
-		direction = horizontal
-		visible = "[Or(IsZoomLevelNear, State.IsBeingHighlighted)]"
-
-		icon = {
-			visible = "[State.HasDevastation]"
-			tooltip = "TOOLTIP_STATE_DEVASTATION"
-			texture = "gfx/interface/icons/state_status_icons/has_devastation.dds"
-			size = { 30 30 }
-		}
-
-		icon = {
-			visible = "[State.HasTurmoilEffects]"
-			tooltip = "TOOLTIP_STATE_TURMOIL"
-			texture = "gfx/interface/icons/state_status_icons/has_turmoil.dds"
-			size = { 30 30 }
-		}
-		flowcontainer = {
-			direction = horizontal
-			datacontext = "[State]"
-			datamodel = "[State.MakeScope.GetMapKeys('bpm_revcells')]"
-			
-			item = {
-				icon = {
-					visible = "[Scope.GetPoliticalMovement.IsValid]"
-					datacontext = "[Scope.GetPoliticalMovement]"
-					tooltip = "bpm_cell_increase_grow_show"
-					texture = "[PoliticalMovement.GetCoreIdeology.GetTexture]"
-					size = { 30 30 }
-				}
-			}
-		}
-	}
-}
-
 ### SEA NODES MARKER
 widget = {
 	name = "sea_node_marker"
@@ -315,7 +273,12 @@ widget = {
 		onmousehierarchyenter = "[GetVariableSystem.Set(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID), 'true')]"
 		onmousehierarchyleave = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
 		allow_outside = yes
+		tooltip_enabled = "[Not(RightClickMenuManager.IsSelectNavalMissionTypeForSeaNodeOpen)]"
 		tooltip = "SEA_NODE_MOVEMENT_MARKER_TOOLTIP"
+
+		tooltipwidget = {
+			RegularTooltip_SeaNodeMovementMarker = {}
+		}
 
 		movement_marker_hover_vfx = {
 			visible = "[And(GetVariableSystem.Exists(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID)), SeaNodeMovementMarker.CanDeploySelectedFormationsToSeaNode)]"
@@ -329,38 +292,36 @@ widget = {
 			size = { 250% 250% }
 			alpha = 0.8
 			onclick = "[InformationPanelBar.OpenSeaRegionPanelTab(SeaNodeMovementMarker.GetSeaNode.Self, 'navy')]"
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AddSeaRegionToSelectedFleetMissions )]"
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
 			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
 			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/NavalBattle/Missions/naval_mission_settings_confirm"
 			parentanchor = center
 			position = { 0 0 }
 			texture ="gfx/interface/map_markers/round_highlight_green.dds"
 		}
 
-		### Green circle highlight with no existing naval mission
+		### Orange circle highlight with existing naval mission and valid sea region removal
 		button = {
-			visible = "[SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithoutConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER'))]"
+			visible = "[Or(SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions)]"
 			size = { 250% 250% }
 			alpha = 0.8
 			onclick = "[InformationPanelBar.OpenSeaRegionPanelTab(SeaNodeMovementMarker.GetSeaNode.Self, 'navy')]"
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')) )]"
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
 			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
 			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/Military/formation_actions_deploy_to_sea_node"
 			parentanchor = center
 			position = { 0 0 }
-			texture ="gfx/interface/map_markers/round_highlight_green.dds"
+			texture ="gfx/interface/map_markers/round_highlight_orange.dds"
 		}
 
-		### Green circle highlight with existing naval mission and invalid sea region addition
+		### Green circle highlight when a new naval mission can be selected
 		button = {
-			visible = "[SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER'))]"
+			visible = "[SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets]"
 			size = { 250% 250% }
 			alpha = 0.8
 			onclick = "[InformationPanelBar.OpenSeaRegionPanelTab(SeaNodeMovementMarker.GetSeaNode.Self, 'navy')]"
-			onrightclick = "[PopupManager.AskConfirmationWithSound( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')), 'event:/SFX/UI/Military/formation_actions_deploy_to_sea_node' )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[CloseAllTooltips]"
 			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
 			rightclicksound = "event:/SFX/UI/Global/select"
 			parentanchor = center
@@ -646,97 +607,90 @@ container = {
 ### WORLD MARKET HUB
 container = {
 	name = "world_market_hub_marker"
+	parentanchor = bottom|hcenter
 	layer = layer_map_markers
 	max_update_rate = 8
 	datacontext = "[BuildingMarker.GetBuilding.GetState]"
+	datacontext = "[BuildingMarker.GetBuilding.GetState.GetCountry]"
 	datacontext = "[BuildingMarker.GetBuilding.GetState.GetMarket]"
-	parentanchor = bottom|hcenter
-
-	tooltip = "STATE_WORLD_MARKET_ACCESS_DESC"
-
-	onmousehierarchyenter = "[SetTempMapModeByKey('mm_market_areas')]"
-	onmousehierarchyleave = "[RemoveTempMapMode]"
+	onmousehierarchyenter = "[AccessHighlightManager.HighlightMarketArea(State.Self)]"
+	onmousehierarchyleave = "[AccessHighlightManager.RemoveHighlight]"
 	alwaystransparent = no
 
-	icon = {
-		visible = "[Not(Or(ObjectsEqual(Market.GetOwner, GetPlayer.Self), Market.IsBeingHighlighted))]"
-		texture = "gfx/interface/backgrounds/round_button_bg.dds"
-		size = { 30 30 }
+	tooltipwidget = {
+		RegularTooltip_WorldMarketHub = {}
+	}
 
-		icon = {
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
-			parentanchor = center
-			size = { 20 20 }
+	world_market_hub_marker_button = {
+		visible = "[And(Not(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self)))), Not(IsZoomLevelFar))]"
+	}
+
+	world_market_hub_marker_button = {
+		visible = "[And(Not(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self)))), IsZoomLevelFar)]"
+
+		blockoverride "size" {
+			size = { 25 25 }
 		}
 	}
 
-	icon = {
-		visible = "[Or(ObjectsEqual(Market.GetOwner, GetPlayer.Self), Market.IsBeingHighlighted)]"
-		texture = "gfx/interface/backgrounds/round_button_bg.dds"
-		size = { 45 45 }
+	world_market_hub_marker_button = {
+		visible = "[And(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self))), Not(IsZoomLevelFar))]"
 
-		icon = {
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
-			parentanchor = center
-			size = { 35 35 }
+		blockoverride "size" {
+			size = { 45 45 }
+		}
+	}
+
+	world_market_hub_marker_button = {
+		visible = "[And(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self))), IsZoomLevelFar)]"
+
+		blockoverride "size" {
+			size = { 38 38 }
 		}
 	}
 }
 
 container = {
 	name = "military_world_market_hub_marker"
+	parentanchor = bottom|hcenter
 	layer = layer_map_markers
 	max_update_rate = 8
 	datacontext = "[BuildingMarker.GetBuilding.GetState]"
 	datacontext = "[BuildingMarker.GetBuilding.GetState.GetCountry]"
 	datacontext = "[BuildingMarker.GetBuilding.GetState.GetMarket]"
-	parentanchor = bottom|hcenter
 	onmousehierarchyenter = "[AccessHighlightManager.HighlightMarketArea(State.Self)]"
 	onmousehierarchyleave = "[AccessHighlightManager.RemoveHighlight]"
-	tooltip = "STATE_MILITARY_WORLD_MARKET_ACCESS_DESC"
 	alwaystransparent = no
 
-	icon = {
-		visible = "[ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self)]"
-		size = { 45 45 }
-		texture = "gfx/interface/backgrounds/round_button_bg.dds"
+	tooltipwidget = {
+		RegularTooltip_WorldMarketHub = {}
+	}
 
-		icon = {
-			visible = "[Not(Or(ObjectsEqual(Country.Self, GetMapPerspectiveCountry.Self), Country.HasAnyAllianceLikeTreatiesWith(GetMapPerspectiveCountry.Self)))]"
-			size = { 35 35 }
-			parentanchor = center
-			color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_ENEMY_COLOR')]"
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
-		}
+	world_market_hub_marker_button = {
+		visible = "[And(Not(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self)))), Not(IsZoomLevelFar))]"
+	}
 
-		icon = {
-			visible = "[Or(ObjectsEqual(Country.Self, GetMapPerspectiveCountry.Self), Country.HasAnyAllianceLikeTreatiesWith(GetMapPerspectiveCountry.Self))]"
-			size = { 35 35 }
-			parentanchor = center
-			color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_FRIENDLY_COLOR')]"
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
+	world_market_hub_marker_button = {
+		visible = "[And(Not(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self)))), IsZoomLevelFar)]"
+
+		blockoverride "size" {
+			size = { 25 25 }
 		}
 	}
 
-	icon = {
-		visible = "[Not(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self))]"
-		size = { 30 30 }
-		texture = "gfx/interface/backgrounds/round_button_bg.dds"
+	world_market_hub_marker_button = {
+		visible = "[And(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self))), Not(IsZoomLevelFar))]"
 
-		icon = {
-			visible = "[Not(Or(ObjectsEqual(Country.Self, GetMapPerspectiveCountry.Self), Country.HasAnyAllianceLikeTreatiesWith(GetMapPerspectiveCountry.Self)))]"
-			size = { 20 20 }
-			parentanchor = center
-			color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_ENEMY_COLOR')]"
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
+		blockoverride "size" {
+			size = { 45 45 }
 		}
+	}
 
-		icon = {
-			visible = "[Or(ObjectsEqual(Country.Self, GetMapPerspectiveCountry.Self), Country.HasAnyAllianceLikeTreatiesWith(GetMapPerspectiveCountry.Self))]"
-			size = { 20 20 }
-			parentanchor = center
-			color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_FRIENDLY_COLOR')]"
-			texture = "gfx/interface/icons/generic_icons/world_market.dds"
+	world_market_hub_marker_button = {
+		visible = "[And(Or(Or(ObjectsEqual(Market.GetOwner, GetMapPerspectiveCountry.Self), Market.IsBeingHighlighted), Or(State.IsMarketAreaBeingHighlighted, InformationPanelBar.IsWorldMarketHubSelected(State.Self))), IsZoomLevelFar)]"
+
+		blockoverride "size" {
+			size = { 38 38 }
 		}
 	}
 }
@@ -5166,6 +5120,50 @@ container = {
 	}
 }
 
+### STATE EFFECT
+flowcontainer = {
+	name = "state_effect_marker"
+	layer = layer_map_markers
+	max_update_rate = 8
+	datacontext = "[StateMarker.GetState]"
+	parentanchor = bottom|hcenter
+
+	flowcontainer = {
+		direction = horizontal
+		visible = "[Or(IsZoomLevelNear, State.IsBeingHighlighted)]"
+
+		icon = {
+			visible = "[State.HasDevastation]"
+			tooltip = "TOOLTIP_STATE_DEVASTATION"
+			texture = "gfx/interface/icons/state_status_icons/has_devastation.dds"
+			size = { 30 30 }
+		}
+
+		icon = {
+			visible = "[State.HasTurmoilEffects]"
+			tooltip = "TOOLTIP_STATE_TURMOIL"
+			texture = "gfx/interface/icons/state_status_icons/has_turmoil.dds"
+			size = { 30 30 }
+		}
+
+		flowcontainer = {
+			direction = horizontal
+			datacontext = "[State]"
+			datamodel = "[State.MakeScope.GetMapKeys('bpm_revcells')]"
+
+			item = {
+				icon = {
+					visible = "[Scope.GetPoliticalMovement.IsValid]"
+					datacontext = "[Scope.GetPoliticalMovement]"
+					tooltip = "bpm_cell_increase_grow_show"
+					texture = "[PoliticalMovement.GetCoreIdeology.GetTexture]"
+					size = { 30 30 }
+				}
+			}
+		}
+	}
+}
+
 ### STATE BUDGET BALANCE
 container = {
 	name = "state_budget_balance_marker"
@@ -5920,6 +5918,59 @@ template sea_node_framed_button_gfx
 
 types map_marker_types
 {
+	type world_market_hub_marker_button = button {
+		enabled = "[And(Not(MapInteractions.HasAnyActiveMapInteraction), State.HasWorldMarketHubTrade)]"
+		onclick = "[InformationPanelBar.OpenMarketPanelForWorldMarketHub(State.Self)]"
+		texture = "gfx/interface/backgrounds/round_button_bg.dds"
+
+		block "size" {
+			size = { 30 30 }
+		}
+
+		block "icons" {
+			button = {
+				visible = "[Country.IsHostileTo(GetMapPerspectiveCountry.Self)]"
+				size = { 75% 75% }
+				parentanchor = center
+				color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_ENEMY_COLOR')]"
+				alwaystransparent = yes
+				texture = "gfx/interface/icons/generic_icons/world_market.dds"
+			}
+
+			button = {
+				visible = "[Country.IsFriendlyTo(GetMapPerspectiveCountry.Self)]"
+				size = { 75% 75% }
+				parentanchor = center
+				color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_FRIENDLY_COLOR')]"
+				alwaystransparent = yes
+				texture = "gfx/interface/icons/generic_icons/world_market.dds"
+			}
+
+			button = {
+				visible = "[Not(Or(Country.IsFriendlyTo(GetMapPerspectiveCountry.Self), Country.IsHostileTo(GetMapPerspectiveCountry.Self)))]"
+				size = { 75% 75% }
+				parentanchor = center
+				alwaystransparent = yes
+				texture = "gfx/interface/icons/generic_icons/world_market.dds"
+			}
+		}
+
+		button = {
+			visible = "[And(State.IsMarketAreaBeingHighlighted, Not(InformationPanelBar.IsWorldMarketHubSelected(State.Self)))]"
+			size = { 110% 110% }
+			color = "[GetDefine('NGUI','NAVAL_MISSION_HIGHLIGHT_FRIENDLY_COLOR')]"
+			alwaystransparent = yes
+			using = highlighted_circle_selection_small
+		}
+
+		button = {
+			visible = "[InformationPanelBar.IsWorldMarketHubSelected(State.Self)]"
+			size = { 110% 110% }
+			alwaystransparent = yes
+			using = highlighted_circle_selection_small
+		}
+	}
+
 	# Far-zoom collapsed naval mission marker: dark button body + tinted centre + brass frame. The tint colour and
 	# tooltip are overridden per side (friendly/enemy) where it is instantiated.
 	type naval_mission_marker_dot = widget {
@@ -6034,120 +6085,133 @@ types map_marker_types
 	}
 
 	type movement_marker_knob = container {
-		### no supply - right click adds sea region to current mission(s)
+		### fleet selected - golden dot on every sea node that has no mission action of its own
 		movement_marker_knob_button = {
-			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions)]"
+			visible = "[And(SeaNodeMovementMarker.HasCheckedMilitaryPanelFleets, And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), Not(Or(Or(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions), Or(SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)))))]"
 
 			block "no_supply_size" {
 				size = { 15 15 }
 			}
+		}
 
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AddSeaRegionToSelectedFleetMissions )]"
+		movement_marker_knob_button = {
+			visible = "[And(SeaNodeMovementMarker.HasCheckedMilitaryPanelFleets, And(SeaNodeMovementMarker.HasActiveSupplyNetwork, Not(Or(Or(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions), Or(SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)))))]"
+
+			block "has_supply_size" {
+				size = { 18 18 }
+			}
+		}
+
+		### no supply - right click adds sea region to current mission(s)
+		movement_marker_knob_button = {
+			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions)]"
+
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
 			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
 			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/NavalBattle/Missions/naval_mission_settings_confirm"
 			texture = "gfx/interface/map_markers/sea_node.dds"
 			alpha = 0.5
+
+			block "no_supply_size" {
+				size = { 15 15 }
+			}
 		}
 
 		### has supply - right click adds sea region to current mission(s)
 		movement_marker_knob_button = {
 			visible = "[And(SeaNodeMovementMarker.HasActiveSupplyNetwork, SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions)]"
 
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
+			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
+			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
+
 			block "has_supply_size" {
 				size = { 18 18 }
 			}
-
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AddSeaRegionToSelectedFleetMissions )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
-			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/NavalBattle/Missions/naval_mission_settings_confirm"
-			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 		}
 
-		### no supply - right click assigns a new mission without confirmation
+		### no supply - right click removes sea region from current mission(s)
 		movement_marker_knob_button = {
-			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithoutConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))]"
+			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), Or(SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions))]"
+
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
+			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
+			texture = "gfx/interface/map_markers/sea_node.dds"
+			alpha = 0.5
 
 			block "no_supply_size" {
 				size = { 15 15 }
 			}
-
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')) )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
-			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/Military/formation_actions_deploy_to_sea_node"
-			texture = "gfx/interface/map_markers/sea_node.dds"
-			alpha = 0.5
 		}
 
-		### has supply - right click assigns a new mission without confirmation
+		### has supply - right click removes sea region from current mission(s)
 		movement_marker_knob_button = {
-			visible = "[And(SeaNodeMovementMarker.HasActiveSupplyNetwork, SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithoutConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))]"
+			visible = "[And(SeaNodeMovementMarker.HasActiveSupplyNetwork, Or(SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions))]"
+
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
+			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
+			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 
 			block "has_supply_size" {
 				size = { 18 18 }
 			}
-
-			onrightclick = "[Execute( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')) )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
-			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/Military/formation_actions_deploy_to_sea_node"
-			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 		}
 
-		### no supply - right click assigns a new mission with confirmation
+		### no supply - right click opens the new mission menu
 		movement_marker_knob_button = {
-			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))]"
+			visible = "[And(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)]"
+
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[CloseAllTooltips]"
+			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
+			rightclicksound = "event:/SFX/UI/Global/select"
+			texture = "gfx/interface/map_markers/sea_node.dds"
+			alpha = 0.5
 
 			block "no_supply_size" {
 				size = { 15 15 }
 			}
-
-			onrightclick = "[PopupManager.AskConfirmationWithSound( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')), 'event:/SFX/UI/Military/formation_actions_deploy_to_sea_node' )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
-			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/Global/select"
-			texture = "gfx/interface/map_markers/sea_node.dds"
-			alpha = 0.5
 		}
 
-		### has supply - right click assigns a new mission with confirmation
+		### has supply - right click opens the new mission menu
 		movement_marker_knob_button = {
-			visible = "[And(SeaNodeMovementMarker.HasActiveSupplyNetwork, SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))]"
+			visible = "[And(SeaNodeMovementMarker.HasActiveSupplyNetwork, SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)]"
+
+			onrightclick = "[SeaNodeMovementMarker.GetSeaNode.OnSelectedFleetsRightClick(PdxGuiWidget.AccessSelf)]"
+			onrightclick = "[CloseAllTooltips]"
+			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
+			rightclicksound = "event:/SFX/UI/Global/select"
+			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 
 			block "has_supply_size" {
 				size = { 18 18 }
 			}
-
-			onrightclick = "[PopupManager.AskConfirmationWithSound( SeaNodeMovementMarker.GetSeaNode.AssignSelectedFleetsToNewMissionInRegion(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')), 'event:/SFX/UI/Military/formation_actions_deploy_to_sea_node' )]"
-			onrightclick = "[PdxGuiWidget.AccessParent.AccessParent.FindChild('onrightclick_vfx').TriggerAnimation('show')]"
-			onrightclick = "[GetVariableSystem.Clear(Concatenate('sea_node_movement_marker_highlight', SeaNodeMovementMarker.GetSeaNode.GetID))]"
-			rightclicksound = "event:/SFX/UI/Global/select"
-			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 		}
 
 		### no supply - without right-click
 		movement_marker_knob_button = {
-			visible = "[And3(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), Not(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions), Not(Or(SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithoutConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')), SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))))]"
+			visible = "[And3(Not(SeaNodeMovementMarker.HasActiveSupplyNetwork), Not(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions), Not(Or3(SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)))]"
+
+			alpha = 0.5
+			texture = "gfx/interface/map_markers/sea_node.dds"
 
 			block "no_supply_size" {
 				size = { 15 15 }
 			}
-
-			texture = "gfx/interface/map_markers/sea_node.dds"
-			alpha = 0.5
 		}
 
 		### has supply - without right-click
 		movement_marker_knob_button = {
-			visible = "[And3(SeaNodeMovementMarker.HasActiveSupplyNetwork, Not(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions), Not(Or(SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithoutConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')), SeaNodeMovementMarker.GetSeaNode.WouldAssignSelectedFleetsToNewMissionWithConfirmation(GetDefine('NMilitary','NAVAL_MISSION_TYPE_PROJECT_POWER')))))]"
+			visible = "[And3(SeaNodeMovementMarker.HasActiveSupplyNetwork, Not(SeaNodeMovementMarker.GetSeaNode.WouldAddSeaRegionToSelectedFleetMissions), Not(Or3(SeaNodeMovementMarker.GetSeaNode.WouldRemoveSeaRegionFromSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldCancelSelectedFleetMissions, SeaNodeMovementMarker.GetSeaNode.WouldSelectNewMissionForSelectedFleets)))]"
+
+			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 
 			block "has_supply_size" {
 				size = { 18 18 }
 			}
-
-			texture = "gfx/interface/map_markers/sea_node_have_supply.dds"
 		}
 	}
 

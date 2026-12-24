@@ -1,18 +1,10 @@
-# COPY-PASTED FOR NOW
-@panel_width_minus_20 = 520
 @panel_width_minus_10 = 530			# used to be 530
 @panel_width = 540  				# used to be 460
 @panel_width_half = 270				# used to be 230
-@panel_width_plus_10 = 550  		# used to be 470
 @panel_width_plus_14 = 554			# used to be 474
-@panel_width_plus_14_half = 277		# used to be 237
-@panel_width_plus_20 = 560			# used to be 480
-@panel_width_plus_30 = 570			# used to be 490
-@panel_width_plus_70 = 610			# used to be 530
 
-types country_panel_types
-{
-    type country_panel_information_content = flowcontainer {
+types bpm_country_panel_types {
+	type country_panel_information_content = flowcontainer {
 		margin_top = 10
 		minimumsize = { @panel_width_plus_14 -1 }
 		using = default_list_position
@@ -111,50 +103,37 @@ types country_panel_types
 							}
 						}
 					}
+
+					#RULER PORTRAIT
 					flowcontainer = {
 						spacing = -105
-						#RULER PORTRAIT
-						character_portrait_large_torso = {
+
+						bpm_country_panel_portrait = {
 							visible = "[Or(GetScriptedGui('bpm_ruler_dominant_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End), GetScriptedGui('bpm_ruler_hog_balance_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End))]"
-							parentanchor = bottom
 							datacontext = "[Country.AccessRuler]"
-							blockoverride "show_hat" {}
-							blockoverride "highlight" {}
-							character_portrait_small_torso = {
+							bpm_country_panel_small_portrait = {
 								visible = "[GetScriptedGui('bpm_is_regency_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End)]"
-								parentanchor = bottom
 								datacontext = "[Country.MakeScope.Var('bpm_regent').GetCharacter]"
-								blockoverride "show_hat" {}
-								blockoverride "highlight" {}
 							}
 						}
-						character_portrait_large_torso = {
+
+						bpm_country_panel_portrait = {
 							visible = "[GetScriptedGui('bpm_hog_dominant_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End)]"
-							parentanchor = bottom
 							datacontext = "[Country.MakeScope.Var('bpm_ruling_ig').GetInterestGroup.GetLeader]"
-							blockoverride "show_hat" {}
-							blockoverride "highlight" {}
-							character_portrait_small_torso = {
+							bpm_country_panel_small_portrait = {
 								visible = "[GetScriptedGui('bpm_has_acting_hog_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End)]"
-								parentanchor = bottom
 								datacontext = "[Country.MakeScope.Var('bpm_acting_hog').GetCharacter]"
-								blockoverride "show_hat" {}
-								blockoverride "highlight" {}
 							}
 						}
-						character_portrait_small_torso = {
+
+						bpm_country_panel_small_portrait = {
 							visible = "[GetScriptedGui('bpm_ruler_hog_balance_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End)]"
-							parentanchor = bottom
 							datacontext = "[Country.MakeScope.Var('bpm_ruling_ig').GetInterestGroup.GetLeader]"
-							blockoverride "show_hat" {}
-							blockoverride "highlight" {}
 						}
-						character_portrait_small_torso = {
+
+						bpm_country_panel_small_portrait = {
 							visible = "[GetScriptedGui('bpm_hog_dominant_gui').IsShown(GuiScope.SetRoot(Country.MakeScope).End)]"
-							parentanchor = bottom
 							datacontext = "[Country.AccessRuler]"
-							blockoverride "show_hat" {}
-							blockoverride "highlight" {}
 						}
 					}
 				}
@@ -252,7 +231,7 @@ types country_panel_types
 						autoresize = yes
 						datacontext = "[CountryPanel.GetCountry]"
 						visible = "[CountryPanel.GetCountry.IsColonizable]"
-						raw_text = "#variable @battalions![Country.CalcConscriptableBattalions|0]#! "
+						raw_text = "#variable @battalions![Country.GetMaxConscriptBattalions|0]#! "
 						tooltip = "PANEL_MILITARY_NATIVE_POTENTIAL_BATTALIONS_TOOLTIP"
 						using = fontsize_mega
 						minimumsize = { 60 -1 }
@@ -279,13 +258,16 @@ types country_panel_types
 						autoresize = yes
 						visible = "[Not(CountryPanel.GetCountry.IsColonizable)]"
 						raw_text = "#variable @ships! [Country.GetNumShips|0]#!"
-						tooltip = "PANEL_MILITARY_NAVY_CURRENT_SHIPS_TOOLTIP"
 						using = fontsize_mega
 						minimumsize = { 60 -1 }
 						align = right|nobaseline
 						parentanchor = right
 						margin_left = 10
 						margin_right = 5
+
+						tooltipwidget = {
+							RegularTooltip_CountryShips = {}
+						}
 					}
 				}
 			}
@@ -534,7 +516,7 @@ types country_panel_types
 				#BATTALIONS (COLONIZABLE)
 				country_stats_entry = {
 					visible = "[CountryPanel.GetCountry.IsColonizable]"
-					alpha = "[TransparentIfZero_int32(Country.CalcConscriptableBattalions)]"
+					alpha = "[TransparentIfZero_int32(Country.GetMaxConscriptBattalions)]"
 
 					blockoverride "stats_tooltip" {
 						tooltip = "PANEL_MILITARY_NATIVE_POTENTIAL_BATTALIONS_TOOLTIP"
@@ -546,7 +528,7 @@ types country_panel_types
 						text = "BATTALIONS"
 					}
 					blockoverride "stats_value" {
-						raw_text = "#variable [Country.CalcConscriptableBattalions]#!"
+						raw_text = "#variable [Country.GetMaxConscriptBattalions]#!"
 					}
 
 					blockoverride "stats_rank" {
@@ -558,7 +540,9 @@ types country_panel_types
 				country_stats_entry = {
 					alpha = "[TransparentIfZero_int32(Country.GetNumShips)]"
 					blockoverride "stats_tooltip" {
-						tooltip = "PANEL_MILITARY_NAVY_CURRENT_SHIPS_TOOLTIP"
+						tooltipwidget = {
+							RegularTooltip_CountryShips = {}
+						}
 					}
 					blockoverride "information_icon" {
 						texture = "gfx/interface/icons/generic_icons/flotillas.dds"
@@ -991,11 +975,11 @@ types country_panel_types
 					item = {
 						flowcontainer = {
 							direction = vertical
-							minimumsize = { @panel_width_half -1 }
+							minimumsize = { 260 -1 }
 							spacing = 10
+							tooltip = "[AIStrategy.GetTooltip(Country.Self)]"
 
 							flowcontainer = {
-								tooltip = "[AIStrategy.GetTooltip(Country.Self)]"
 								spacing = 10
 
 								widget = {

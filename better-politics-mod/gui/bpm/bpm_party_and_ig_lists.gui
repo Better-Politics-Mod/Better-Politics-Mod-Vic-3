@@ -1,0 +1,224 @@
+types bpm_party_and_ig_lists_types {
+	type bpm_party_header = hbox {
+		layoutpolicy_horizontal = expanding
+		layoutpolicy_vertical = preferred
+		margin = { 10 0 }
+		spacing = 10
+
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'conservative_party')]"
+			color = { 0.00 0.58 1.00 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'liberal_party')]"
+			color = { 0.90 0.86 0.00 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'radical_party')]"
+			color = { 1.00 0.66 0.00 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'reactionary_party')]"
+			color = { 0.28 0.27 0.90 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'agrarian_party')]"
+			color = { 0.29 0.75 0.25 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'socialist_party')]"
+			color = { 0.80 0.08 0.17 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'communist_party')]"
+			color = { 0.80 0.08 0.08 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'anarchist_party')]"
+			color = { 0.00 0.00 0.00 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+		background = {
+			visible = "[EqualTo_string(Scope.GetFlagName, 'fascist_party')]"
+			color = { 0.50 0.30 0.00 1 }
+			alpha = 0.45
+			using = bpm_colored_title_bg
+		}
+
+		textbox = {
+			layoutpolicy_horizontal = expanding
+			size = { 0 40 }
+			raw_text = "#v [GetPlayer.GetCustom(Concatenate('bpm_party_name_', Scope.GetFlagName))]#!"
+			align = right|nobaseline
+			using = fontsize_large
+		}
+
+		textbox = {
+			block "split_party_visible" {}
+			autoresize = yes
+			size = { 0 40 }
+			block "split_party_text" {}
+			align = right|nobaseline
+			using = fontsize_large
+		}
+
+		icon = {
+			texture = "[GetInstitutionType(Concatenate('bpm_party_icon_', Scope.GetFlagName)).GetIcon]"
+			size = { 32 32 }
+		}
+	}
+
+	type bpm_parties_and_ig_list = vbox {
+		layoutpolicy_horizontal = expanding
+		layoutpolicy_vertical = preferred
+		name = "tutorial_highlight_interest_group"
+		margin_top = 5
+		spacing = 15
+
+		### PARTIES
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = preferred
+			datamodel = "[GetGlobalList('bpm_parties')]"
+
+			item = {
+				vbox = {
+					block "party_visible" {}
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = preferred
+
+					background = {
+						using = simple_frame
+					}
+
+					bpm_party_header = {}
+
+					vbox = {
+						layoutpolicy_horizontal = expanding
+						layoutpolicy_vertical = preferred
+						datamodel = "[AccessPlayer.AccessAllInterestGroups]"
+
+						item = {
+							ig_item_details = {
+								block "party_ig_visible" {}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		### IGs without parties
+		vbox = {
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = preferred
+			datamodel = "[AccessPlayer.AccessAllInterestGroups]"
+
+			item = {
+				ig_item_details = {
+					block "partyless_ig_visible" {}
+				}
+			}
+		}
+
+		block "after_igs" {}
+
+		widget = {
+			layoutpolicy_horizontal = expanding
+			layoutpolicy_vertical = expanding
+		}
+	}
+
+	type parties_and_ig_list_details_opposition = bpm_parties_and_ig_list {
+		blockoverride "party_visible" {
+			visible = "[GreaterThan_CFixedPoint(GuiScope.SetRoot(AccessPlayer.MakeScope).AddScope('party', MakeScopeFlag(Scope.GetFlagName)).ScriptValue('bpm_party_members_in_opposition'), '(CFixedPoint)0')]"
+		}
+		blockoverride "split_party_visible" {
+			visible = "[GreaterThan_CFixedPoint(GuiScope.SetRoot(AccessPlayer.MakeScope).AddScope('party', MakeScopeFlag(Scope.GetFlagName)).ScriptValue('bpm_party_members_in_government'), '(CFixedPoint)0')]"
+		}
+		blockoverride "split_party_text" {
+			text = "BPM_PARTY_ANTI_RULER"
+		}
+		blockoverride "party_ig_visible" {
+			visible = "[And(And(Not(InterestGroup.IsInGovernment), EqualTo_string(InterestGroup.MakeScope.Var('bpm_party').GetFlagName, Scope.GetFlagName)), Or(GreaterThanOrEqualTo_CFixedPoint(InterestGroup.GetClout,'(CFixedPoint)0.001'), InterestGroup.IsInGovernment))]"
+		}
+		blockoverride "partyless_ig_visible" {
+			visible = "[And(And(Not(InterestGroup.IsInGovernment), Not(InterestGroup.MakeScope.Var('bpm_party').IsSet)), Or(GreaterThanOrEqualTo_CFixedPoint(InterestGroup.GetClout,'(CFixedPoint)0.001'), InterestGroup.IsInGovernment))]"
+		}
+	}
+
+	type parties_and_ig_list_details_government = bpm_parties_and_ig_list {
+		blockoverride "party_visible" {
+			visible = "[GreaterThan_CFixedPoint(GuiScope.SetRoot(AccessPlayer.MakeScope).AddScope('party', MakeScopeFlag(Scope.GetFlagName)).ScriptValue('bpm_party_members_in_government'), '(CFixedPoint)0')]"
+		}
+		blockoverride "split_party_visible" {
+			visible = "[GreaterThan_CFixedPoint(GuiScope.SetRoot(AccessPlayer.MakeScope).AddScope('party', MakeScopeFlag(Scope.GetFlagName)).ScriptValue('bpm_party_members_in_opposition'), '(CFixedPoint)0')]"
+		}
+		blockoverride "split_party_text" {
+			text = "BPM_PARTY_PRO_RULER"
+		}
+		blockoverride "party_ig_visible" {
+			visible = "[And(And(InterestGroup.IsInGovernment, EqualTo_string(InterestGroup.MakeScope.Var('bpm_party').GetFlagName, Scope.GetFlagName)), Or(GreaterThanOrEqualTo_CFixedPoint(InterestGroup.GetClout,'(CFixedPoint)0.001'), InterestGroup.IsInGovernment))]"
+		}
+		blockoverride "partyless_ig_visible" {
+			visible = "[And(And(InterestGroup.IsInGovernment, Not(InterestGroup.MakeScope.Var('bpm_party').IsSet)), Or(GreaterThanOrEqualTo_CFixedPoint(InterestGroup.GetClout,'(CFixedPoint)0.001'), InterestGroup.IsInGovernment))]"
+		}
+		blockoverride "after_igs" {
+			block "marginal_igs" {
+				### MARGINAL IGs
+				section_header_button = {
+					name = "tutorial_highlight_marginalized_title"
+					visible = "[Not(IsDataModelEmpty(AccessPlayer.AccessMarginalInterestGroups))]"
+
+					blockoverride "layout" {
+						size = { 0 38 }
+						layoutpolicy_horizontal = expanding
+					}
+					blockoverride "left_text" {
+						text = "MARGINAL_TITLE_ACCORDION"
+					}
+
+					blockoverride "onclick" {
+						onclick = "[GetVariableSystem.Toggle('marginalized_igs_expanded')]"
+					}
+
+					blockoverride "onclick_showmore" {
+						visible = "[Not(GetVariableSystem.Exists('marginalized_igs_expanded'))]"
+					}
+
+					blockoverride "onclick_showless" {
+						visible = "[GetVariableSystem.Exists('marginalized_igs_expanded')]"
+					}
+				}
+
+				vbox = {
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = preferred
+					visible = "[GetVariableSystem.Exists('marginalized_igs_expanded')]"
+					datamodel = "[AccessPlayer.AccessMarginalInterestGroups]"
+
+					item = {
+						ig_item_details = {
+							visible = "[InterestGroup.IsInGovernment]"
+						}
+					}
+				}
+			}
+		}
+	}
+}

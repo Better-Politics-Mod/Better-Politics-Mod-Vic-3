@@ -1,0 +1,68 @@
+# This sway adds an amendment
+
+add_amendment_sway = {
+
+	amendment_selection = {
+		# this means any_possible_amendment_type (for the target check) & ordered_possible_amendment_type (for the selection)
+		from = possible_amendment_type
+		# this = ig (sponsor), scope:amendment_candidate = amendment_type
+		# weight must be > 0 (for this amendment to be possible, if it's <0 it's considered impossible)
+		weight = {
+			value = bpm_ig_amendment_stance_value
+			add = {
+				value = owner.bpm_predicted_support_change_from_amendment # how much the law support would change from having that amendment
+				multiply = bpm_amendment_concessiveness_from_level # value that's different based on the concessiveness level of the target IG (0,2,4,8)
+			}
+		}
+	}
+	
+	possible = {
+		bpm_player_opposes_enactment = no
+		currently_enacting_law ?= {
+			any_possible_amendment_type = { bpm_amendment_is_sway_candidate = yes }
+		}
+	}
+
+	weight = {
+		value = 1
+	}
+
+	# whether an IG can be the sponsor of this sway
+	# this = ig
+	would_sponsor = {
+		OR = {
+			custom_tooltip = {
+				text = BPM_SWAY_REQ_CAN_VOTE
+				bpm_ig_can_vote_on_law = yes
+			}
+			custom_tooltip = {
+				text = BPM_SWAY_REQ_IS_DECREER
+				bpm_ig_enactment_is_edict_and_ig_is_decreer = yes
+			}
+		}
+	}
+	would_sponsor_amendment_check = yes
+
+	# this = ig, scope:amendment_candidate = amendment_type
+	can_be_target = {
+		custom_tooltip = {
+			text = BPM_SWAY_REQ_CAN_VOTE
+			bpm_ig_can_vote_on_law = yes
+		}
+	}
+
+	amenability_threshold = {
+		value = 25
+	}
+
+	# this = country, scope:amendment_candidate = amendment_type, scope:sponsor = ig, scope:target = ig
+	on_confirm = {
+		currently_enacting_law ?= {
+			add_amendment = {
+                type = scope:amendment_candidate
+                sponsor = scope:target
+            }
+		}
+	}
+
+}

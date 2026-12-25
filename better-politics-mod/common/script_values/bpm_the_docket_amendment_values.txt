@@ -1,0 +1,55 @@
+﻿# this = country, scope:amendment_candidate = amendment_type
+bpm_amendment_weight = {
+	value = 0.5
+}
+
+# this = ig, scope:amendment_candidate = amendment_type
+bpm_ig_amendment_support_value = {
+	value = bpm_ig_amendment_stance_value
+	multiply = owner.bpm_amendment_weight
+}
+
+bpm_amendment_prediction_weight = 2
+
+# this = ig, scope:law, scope:amendment_candidate = amendment_type
+bpm_ig_law_support_without_amendment_value = {
+	value = bpm_ig_law_support_unclamped_value
+	if = {
+		limit = {
+			scope:law = { has_amendment = scope:amendment_candidate }
+		}
+		subtract = bpm_ig_amendment_support_value
+	}
+}
+
+# this = ig, scope:law, scope:amendment_candidate = amendment_type
+bpm_ig_law_support_at_prediction_weight_value = {
+	value = bpm_ig_amendment_stance_value
+	multiply = bpm_amendment_prediction_weight
+	add = bpm_ig_law_support_without_amendment_value
+}
+
+# this = country, scope:law, scope:amendment_candidate = amendment_type
+bpm_predicted_support_change_from_amendment = {
+	value = 0
+	every_interest_group = {
+		limit = { bpm_ig_can_vote_on_law = yes }
+		if = {
+			limit = { bpm_ig_law_support_at_prediction_weight_value > 0 }
+			add = bpm_ig_vote_weight
+		}
+		if = {
+			limit = { bpm_ig_law_support_without_amendment_value > 0 }
+			subtract = bpm_ig_vote_weight
+		}
+	}
+	divide = bpm_country_voting_clout
+	multiply = bpm_amendment_weight
+	multiply = bpm_sway_side_sign
+}
+
+# this = country, scope:law, scope:amendment_candidate = amendment_type
+bpm_predicted_support_change_from_removing_amendment = {
+	value = bpm_predicted_support_change_from_amendment
+	multiply = -1
+}

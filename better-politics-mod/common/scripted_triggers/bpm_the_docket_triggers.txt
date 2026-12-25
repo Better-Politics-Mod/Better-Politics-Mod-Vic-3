@@ -108,6 +108,16 @@ bpm_ig_is_enactment_amendment_sponsor = {
 	}
 }
 
+# this = ig, scope:amendment_candidate
+bpm_ig_amendment_parent_stance_is = {
+	has_global_variable_map = bpm_amendment_parents
+	exists = "global_variable_map(bpm_amendment_parents|scope:amendment_candidate)"
+	law_stance = {
+		law = "global_variable_map(bpm_amendment_parents|scope:amendment_candidate)"
+		value = $stance$
+	}
+}
+
 # this = amendment_type, scope:law
 bpm_amendment_is_enactment_addable = {
 	save_temporary_scope_as = amendment_candidate
@@ -135,12 +145,36 @@ bpm_amendment_will_be_added_on_enactment = {
 # this = amendment_type, scope:law
 # Of amendments that contradict each other, only the one with the most weight is added
 bpm_amendment_loses_to_rival = {
+	bpm_any_amendment_rivalry = { test = bpm_amendment_loses_in_pair }
+}
+
+# this = amendment_type, scope:law
+bpm_amendment_has_rival_on_law = {
+	bpm_any_amendment_rivalry = { test = bpm_amendment_is_blocked_in_pair }
+}
+
+# this = amendment_type, scope:law
+bpm_any_amendment_rivalry = {
 	OR = {
-		bpm_amendment_loses_in_pair = { first = amendment_voting_age_18 second = amendment_voting_age_21 }
-		bpm_amendment_loses_in_pair = { first = amendment_voting_age_18 second = amendment_voting_age_25 }
-		bpm_amendment_loses_in_pair = { first = amendment_voting_age_21 second = amendment_voting_age_25 }
-		bpm_amendment_loses_in_pair = { first = amendment_provided_school_supplies second = amendment_unfunded_school_supplies }
-		bpm_amendment_loses_in_pair = { first = amendment_redemption_payments second = amendment_individual_redemption_payments }
+		$test$ = { first = amendment_voting_age_18 second = amendment_voting_age_21 }
+		$test$ = { first = amendment_voting_age_18 second = amendment_voting_age_25 }
+		$test$ = { first = amendment_voting_age_21 second = amendment_voting_age_25 }
+		$test$ = { first = amendment_provided_school_supplies second = amendment_unfunded_school_supplies }
+		$test$ = { first = amendment_redemption_payments second = amendment_individual_redemption_payments }
+	}
+}
+
+# this = amendment_type, scope:law
+bpm_amendment_is_blocked_in_pair = {
+	OR = {
+		AND = {
+			this = amendment_type:$first$
+			scope:law = { bpm_law_has_or_awaits_amendment = { amendment = amendment_type:$second$ } }
+		}
+		AND = {
+			this = amendment_type:$second$
+			scope:law = { bpm_law_has_or_awaits_amendment = { amendment = amendment_type:$first$ } }
+		}
 	}
 }
 

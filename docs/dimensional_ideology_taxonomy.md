@@ -133,7 +133,7 @@ When a country is initialized (or a regime change is processed), every IG in the
 ## 6. Law Enactment / Repeal
 
 ### 6.1 Labour Association Laws
-**File:** [BPM_labor_unions.txt](better-politics-mod/common/laws/BPM_labor_unions.txt)
+**File:** [zz_BPM_labor_unions.txt](better-politics-mod/common/laws/zz_BPM_labor_unions.txt)
 
 When a labour association law is enacted, the **trade unions IG's dop ideology** is updated to reflect the legal form of collective action available to them. All wipe the dop dimension first via `bpm_remove_all_dop_ideologies`.
 
@@ -146,12 +146,12 @@ When a labour association law is enacted, the **trade unions IG's dop ideology**
 | Reverting from syndicalism | `dop_unionist` |
 
 ### 6.2 Governance Principles Laws
-**File:** [BPM_governance_principles.txt](better-politics-mod/common/laws/BPM_governance_principles.txt)
+**File:** [zz_BPM_governance_principles.txt](better-politics-mod/common/laws/zz_BPM_governance_principles.txt)
 
 - **Radical Leftist Government** enacted: `ig:ig_agrarian_populists` gets `gov_radical_proletarian` + `eco_agrarian_socialist` — the agrarian populists shift to a vanguard peasant-socialist position.
 
 ### 6.3 Slavery Abolition
-**File:** [BPM_slavery.txt](better-politics-mod/common/laws/BPM_slavery.txt)
+**File:** [zz_BPM_slavery.txt](better-politics-mod/common/laws/zz_BPM_slavery.txt)
 
 When slavery is abolished in the **USA**, IGs that held `eco_slave_economy` or `eco_american_system` have their eco ideology updated to reflect the post-abolition political economy:
 - Conservatives / upper IGs → `eco_modern_agrarian`

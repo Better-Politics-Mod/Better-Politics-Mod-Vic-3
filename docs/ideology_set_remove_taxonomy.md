@@ -261,7 +261,7 @@ When the syndicalism journal variable exceeds 33.1:
 Ideology shifts that occur when a specific governance law is enacted or repealed.
 
 ### 9.1 Constitutionalism Law Change
-**File:** [BPM_governance_principles.txt](better-politics-mod/common/laws/BPM_governance_principles.txt)
+**File:** [zz_BPM_governance_principles.txt](better-politics-mod/common/laws/zz_BPM_governance_principles.txt)
 
 When the constitutionalism governance principle is changed, the movement ideology `ideology_constitutionalist` is removed from affected interest groups — the political demand has been either won or made irrelevant.
 

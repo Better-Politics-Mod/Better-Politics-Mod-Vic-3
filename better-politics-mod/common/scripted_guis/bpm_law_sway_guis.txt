@@ -2,16 +2,41 @@
 	scope = country
 	effect = {
 		bpm_update_enactment_gui = yes
+		bpm_refresh_sway_hand = yes
 	}
 }
 
-bpm_ig_is_contributing_player = {
+bpm_ig_is_on_player_side = {
 	scope = interest_group
 	is_shown = {
-		is_marginal = no
-		bpm_interest_group_is_activated = yes
-		bpm_ig_can_vote_on_law = yes
-		bpm_ig_law_support_total_value >= 2
+		bpm_ig_is_on_player_side = yes
+	}
+}
+
+bpm_player_opposes_enactment = {
+	scope = country
+	is_shown = {
+		bpm_player_opposes_enactment = yes
+	}
+}
+
+bpm_sway_select_support = {
+	scope = country
+	is_shown = {
+		NOT = { has_variable = bpm_sway_side }
+	}
+	effect = {
+		bpm_select_sway_side = { side = support }
+	}
+}
+
+bpm_sway_select_oppose = {
+	scope = country
+	is_shown = {
+		NOT = { has_variable = bpm_sway_side }
+	}
+	effect = {
+		bpm_select_sway_side = { side = oppose }
 	}
 }
 
@@ -82,71 +107,118 @@ enactment_neutral_ig = {
 	}
 }
 
-enactment_can_sway = {
+bpm_sway_select = {
+	scope = country
+	saved_scopes = {
+		sway
+	}
+	is_shown = {
+		NOT = { var:bpm_sway_selected ?= scope:sway }
+	}
+	effect = {
+		bpm_clear_sway_selection = yes
+		set_variable = { name = bpm_sway_selected value = scope:sway }
+	}
+}
+
+bpm_enactment_law_has_potential_amendments = {
+	scope = country
+	saved_scopes = {
+		law
+	}
+	is_shown = {
+		scope:law = {
+			any_possible_amendment_type = { bpm_amendment_is_sway_candidate = yes }
+		}
+	}
+}
+
+bpm_enactment_amendment_is_potential = {
+	scope = country
+	saved_scopes = {
+		law
+		amendment_type
+	}
+	is_shown = {
+		scope:amendment_type = { bpm_amendment_is_sway_candidate = yes }
+	}
+}
+
+bpm_sway_deselect = {
+	scope = country
+	is_shown = {
+		has_variable = bpm_sway_selected
+	}
+	effect = {
+		bpm_clear_sway_selection = yes
+	}
+}
+
+bpm_sway_select_ig = {
 	scope = interest_group
 	is_valid = {
-		owner = {
-			has_variable = bpm_enactment_debug_sway_selected
-		}
+		bpm_ig_is_selectable_for_sway = yes
+	}
+	effect = {
+		bpm_select_ig_for_sway = yes
 	}
 }
 
-enactment_sway_ig = {
+bpm_sway_ig_is_nonvoting_sponsor = {
 	scope = interest_group
-	effect = {
-		if = {
-			limit = { NOT = { has_variable = bpm_support_from_sways } }
-			set_variable = {
-				name = bpm_support_from_sways
-				value = 0
-			}
-		}
-		if = {
-			limit = { owner = { has_variable = bpm_debug_for } }
-			change_variable = {
-				name = bpm_support_from_sways
-				add = 1
-			}
-		}
-		else = {
-			change_variable = {
-				name = bpm_support_from_sways
-				add = -1
-			}
-		}
-		owner = { remove_variable = bpm_enactment_debug_sway_selected }
+	is_shown = {
+		bpm_ig_is_nonvoting_sponsor_of_selected_sway = yes
 	}
 }
 
-enactment_debug_sway_for = {
+bpm_sway_has_nonvoting_sponsors = {
 	scope = country
-	effect = {
-		if = {
-			limit = { has_variable = bpm_enactment_debug_sway_selected }
-			remove_variable = bpm_enactment_debug_sway_selected
-		}
-		else = {
-			set_variable = bpm_enactment_debug_sway_selected
-		}
-		set_variable = bpm_debug_for
+	is_shown = {
+		any_interest_group = { bpm_ig_is_nonvoting_sponsor_of_selected_sway = yes }
 	}
 }
 
-enactment_debug_sway_against = {
+bpm_sway_ig_requirements = {
+	scope = interest_group
+	is_valid = {
+		bpm_ig_meets_selected_sway_requirements = yes
+	}
+}
+
+bpm_sway_ig_is_selected = {
+	scope = interest_group
+	is_shown = {
+		OR = {
+			owner.var:bpm_sway_sponsor ?= this
+			owner.var:bpm_sway_target ?= this
+		}
+	}
+}
+
+bpm_sway_ig_support_changes = {
+	scope = interest_group
+	is_shown = {
+		owner = { has_variable = bpm_sway_target }
+		NOT = { bpm_ig_selected_sway_support_change = 0 }
+	}
+}
+
+bpm_sway_preview = {
 	scope = country
 	effect = {
-		if = {
-			limit = { has_variable = bpm_enactment_debug_sway_selected }
-			remove_variable = bpm_enactment_debug_sway_selected
-		}
-		else = {
-			set_variable = bpm_enactment_debug_sway_selected
-		}
-		if = {
-			limit = {
-				has_variable = bpm_debug_for
-			}
-			remove_variable = bpm_debug_for
-		}
+		bpm_preview_selected_sway = yes
+	}
+}
+
+bpm_sway_play = {
+	scope = country
+	is_shown = {
+		has_variable = bpm_sway_target
+	}
+	is_valid = {
+		bpm_selected_sway_can_be_played = yes
+	}
+	effect = {
+		bpm_play_selected_sway = yes
 	}
 }

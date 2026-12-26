@@ -1,13 +1,12 @@
+@docket_details_update_rate = 8
+@docket_list_text_width = 290
 @docket_list_width = 320
 @docket_list_height = 640
 @docket_item_width = 300
-@docket_list_text_width = 290
-@docket_details_text_width = 520
 @docket_list_update_rate = 16
-@docket_details_update_rate = 8
+@docket_details_text_width = 520
 
-types bpm_auto_law_types
-{
+types bpm_docket_types {
 	type bpm_docket_view = hbox {
 		margin = { 10 10 }
 		spacing = 10
@@ -44,14 +43,12 @@ types bpm_auto_law_types
 			}
 		}
 
-		textbox = {
+		bpm_empty_list_text = {
 			visible = "[IsDataModelEmpty(GetPlayer.MakeScope.GetList('bpm_the_docket'))]"
-			autoresize = yes
 			multiline = yes
 			minimumsize = { @docket_list_text_width -1 }
 			maximumsize = { @docket_list_text_width -1 }
 			margin = { 10 10 }
-			default_format = "#weak"
 			text = "BPM_DOCKET_EMPTY"
 		}
 
@@ -431,13 +428,11 @@ types bpm_auto_law_types
 			}
 		}
 
-		textbox = {
+		bpm_empty_list_text = {
 			visible = "[Not(GetScriptedGui('bpm_docket_law_gets_amendments').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).End))]"
-			autoresize = yes
 			multiline = yes
 			minimumsize = { @docket_details_text_width -1 }
 			maximumsize = { @docket_details_text_width -1 }
-			default_format = "#weak"
 			text = "BPM_DOCKET_NO_AMENDMENTS"
 		}
 
@@ -502,65 +497,81 @@ types bpm_auto_law_types
 		}
 
 		approval_info2 = {
-			blockoverride "strongly_supporting_alpha" {
-				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout'), '(CFixedPoint)0' ))]"
-			}
-			blockoverride "strongly_supporting_text" {
-				text = "BPM_DOCKET_STRONGLY_SUPPORTING"
-			}
-			blockoverride "strongly_supporting_value" {
-				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout')]"
-			}
-			blockoverride "strongly_supporting_ig_visible" {
-				visible = "[GetScriptedGui('bpm_docket_strongly_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
-			}
-			blockoverride "supporting_alpha" {
-				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout'), '(CFixedPoint)0' ))]"
-			}
-			blockoverride "supporting_text" {
-				text = "BPM_DOCKET_SUPPORTING"
-			}
-			blockoverride "supporting_value" {
-				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout')]"
-			}
-			blockoverride "supporting_ig_visible" {
-				visible = "[GetScriptedGui('bpm_docket_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
-			}
-			blockoverride "neutral_alpha" {
-				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout'), '(CFixedPoint)0' ))]"
-			}
-			blockoverride "neutral_text" {
-				text = "BPM_DOCKET_NEUTRAL"
-			}
-			blockoverride "neutral_value" {
-				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout')]"
-			}
-			blockoverride "neutral_ig_visible" {
-				visible = "[GetScriptedGui('bpm_docket_neutral_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
-			}
-			blockoverride "opposing_alpha" {
-				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout'), '(CFixedPoint)0' ))]"
-			}
-			blockoverride "opposing_text" {
-				text = "BPM_DOCKET_OPPOSING"
-			}
-			blockoverride "opposing_value" {
-				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout')]"
-			}
-			blockoverride "opposing_ig_visible" {
-				visible = "[GetScriptedGui('bpm_docket_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
-			}
-			blockoverride "strongly_opposing_alpha" {
-				alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout'), '(CFixedPoint)0' ))]"
-			}
-			blockoverride "strongly_opposing_text" {
-				text = "BPM_DOCKET_STRONGLY_OPPOSING"
-			}
-			blockoverride "strongly_opposing_value" {
-				value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout')]"
-			}
-			blockoverride "strongly_opposing_ig_visible" {
-				visible = "[GetScriptedGui('bpm_docket_strongly_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+			blockoverride "stance_rows" {
+				bpm_strongly_supporting_row = {
+					blockoverride "stance_alpha" {
+						alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout'), '(CFixedPoint)0' ))]"
+					}
+					blockoverride "stance_text" {
+						text = "BPM_DOCKET_STRONGLY_SUPPORTING"
+					}
+					blockoverride "stance_value" {
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_supporting_clout')]"
+					}
+					blockoverride "stance_ig_visibility" {
+						visible = "[GetScriptedGui('bpm_docket_strongly_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+					}
+				}
+
+				bpm_supporting_row = {
+					blockoverride "stance_alpha" {
+						alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout'), '(CFixedPoint)0' ))]"
+					}
+					blockoverride "stance_text" {
+						text = "BPM_DOCKET_SUPPORTING"
+					}
+					blockoverride "stance_value" {
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_supporting_clout')]"
+					}
+					blockoverride "stance_ig_visibility" {
+						visible = "[GetScriptedGui('bpm_docket_supporting_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+					}
+				}
+
+				bpm_neutral_row = {
+					blockoverride "stance_alpha" {
+						alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout'), '(CFixedPoint)0' ))]"
+					}
+					blockoverride "stance_text" {
+						text = "BPM_DOCKET_NEUTRAL"
+					}
+					blockoverride "stance_value" {
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_neutral_clout')]"
+					}
+					blockoverride "stance_ig_visibility" {
+						visible = "[GetScriptedGui('bpm_docket_neutral_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+					}
+				}
+
+				bpm_opposing_row = {
+					blockoverride "stance_alpha" {
+						alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout'), '(CFixedPoint)0' ))]"
+					}
+					blockoverride "stance_text" {
+						text = "BPM_DOCKET_OPPOSING"
+					}
+					blockoverride "stance_value" {
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_opposing_clout')]"
+					}
+					blockoverride "stance_ig_visibility" {
+						visible = "[GetScriptedGui('bpm_docket_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+					}
+				}
+
+				bpm_strongly_opposing_row = {
+					blockoverride "stance_alpha" {
+						alpha = "[TransparentIfFalse(NotEqualTo_CFixedPoint( GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout'), '(CFixedPoint)0' ))]"
+					}
+					blockoverride "stance_text" {
+						text = "BPM_DOCKET_STRONGLY_OPPOSING"
+					}
+					blockoverride "stance_value" {
+						value = "[GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('law', Law.MakeScope).ScriptValue('bpm_docket_strongly_opposing_clout')]"
+					}
+					blockoverride "stance_ig_visibility" {
+						visible = "[GetScriptedGui('bpm_docket_strongly_opposing_ig').IsShown(GuiScope.SetRoot(InterestGroup.MakeScope).AddScope('law', Law.MakeScope).End)]"
+					}
+				}
 			}
 		}
 	}

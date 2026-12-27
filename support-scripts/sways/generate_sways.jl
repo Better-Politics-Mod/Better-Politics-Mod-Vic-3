@@ -14,9 +14,16 @@ const BOM = '\ufeff'
 const SWAY_KEYS = Set([
     "possible", "weight", "amendment_selection", "would_sponsor", "would_sponsor_amendment_check",
     "can_be_target", "amenability_threshold", "law_stance_changes", "on_confirm", "effect", "sponsor_effect", "target_effect",
-    "automatic", "side", "automatic_sponsor_weight", "automatic_target_weight",
+    "automatic", "side", "automatic_sponsor_weight", "target_selection", "automatic_target_weight",
 ])
-const AUTOMATIC_KEYS = ["side", "automatic_sponsor_weight", "automatic_target_weight"]
+const AUTOMATIC_KEYS = ["side", "automatic_sponsor_weight"]
+const ALL_TARGETS = "automatically_select_all"
+const ONE_TARGET = "automatically_select_one"
+const PLAYER_ONE_TARGET = "player_selects_one"
+const PLAYER_ANY_TARGETS = "player_selects_any"
+const TARGET_SELECTIONS = [ALL_TARGETS, ONE_TARGET, PLAYER_ONE_TARGET, PLAYER_ANY_TARGETS]
+const PLAYER_TARGET_SELECTIONS = [PLAYER_ONE_TARGET, PLAYER_ANY_TARGETS]
+const TARGET_LIST = "target_list"
 const SIDES = ["support", "oppose", "player", "opponent"]
 const NO_AUTOMATIC_SWAY_WEIGHT = 100
 const PLAYED_SWAY_SCOPE = "scope:ongoing_sway"
@@ -25,11 +32,12 @@ const PASSING_EFFECTS = ["effect", "sponsor_effect", "target_effect"]
 struct AmendmentList
     candidate::String
     item_to_type::Union{String, Nothing}
+    item_link::String
 end
 
 const AMENDMENT_LISTS = Dict(
-    "possible_amendment_type" => AmendmentList("bpm_amendment_is_sway_candidate", nothing),
-    "scope_amendment" => AmendmentList("bpm_amendment_is_sway_removal_candidate", "type"),
+    "possible_amendment_type" => AmendmentList("bpm_amendment_is_sway_candidate", nothing, "this"),
+    "scope_amendment" => AmendmentList("bpm_amendment_is_sway_removal_candidate", "type", "type"),
 )
 
 struct SwayError <: Exception
@@ -139,7 +147,11 @@ end
 struct Automatic
     side::String
     sponsor_weight::Node
-    target_weight::Node
+end
+
+struct TargetSelection
+    mode::String
+    weight::Node
 end
 
 struct Sway
@@ -148,6 +160,7 @@ struct Sway
     weight::Node
     would_sponsor::Block
     can_be_target::Block
+    targets::TargetSelection
     amenability_threshold::Union{Node, Nothing}
     selection::Union{AmendmentSelection, Nothing}
     needs_amendment::Bool
@@ -200,12 +213,20 @@ function build_selection(fields, place)
     return AmendmentSelection(from.text, field(inner, "weight", place))
 end
 
-check_ongoing(value::Scalar, place) =
+is_target_check(item::Field) =
+    item.key == "is_in_list" && item.operator == "=" && item.value isa Scalar && item.value.text == TARGET_LIST
+
+function check_ongoing(value::Scalar, place)
+    occursin(r"\bscope:target\b", value.text) &&
+        fail("$place: a sway can have several targets, use 'is_in_list = $TARGET_LIST' instead of 'scope:target'")
+    value.text == TARGET_LIST && fail("$place: '$TARGET_LIST' can only be used as 'is_in_list = $TARGET_LIST'")
     for m in eachmatch(r"\bscope:(law|amendment_candidate|predicted_amendment)\b", value.text)
         fail("$place: '$(m.match)' is not available, the change applies for as long as the sway is played")
     end
+end
 check_ongoing(value::Block, place) = foreach(item -> check_ongoing(item, place), value.items)
 function check_ongoing(item::Field, place)
+    is_target_check(item) && return
     check_ongoing(Scalar(item.key), place)
     check_ongoing(item.value, place)
 end
@@ -240,8 +261,18 @@ function build_automatic(fields, place)
     return Automatic(
         side.text,
         field(fields, "automatic_sponsor_weight", place, Scalar("1")),
-        field(fields, "automatic_target_weight", place, Scalar("1")),
     )
+end
+
+function build_targets(fields, automatic, place)
+    mode = field(fields, "target_selection", place, Scalar(automatic ? ONE_TARGET : PLAYER_ONE_TARGET))
+    mode isa Scalar && mode.text in TARGET_SELECTIONS ||
+        fail("$place: 'target_selection' must be one of $(join(TARGET_SELECTIONS, ", "))")
+    automatic && mode.text in PLAYER_TARGET_SELECTIONS &&
+        fail("$place: an automatic sway cannot use 'target_selection = $(mode.text)'")
+    haskey(fields, "automatic_target_weight") && mode.text != ONE_TARGET &&
+        fail("$place: 'automatic_target_weight' needs 'target_selection = $ONE_TARGET'")
+    return TargetSelection(mode.text, field(fields, "automatic_target_weight", place, Scalar("1")))
 end
 
 function build_sway(item, file)
@@ -256,6 +287,7 @@ function build_sway(item, file)
     needs_amendment && selection === nothing &&
         fail("$place: 'would_sponsor_amendment_check' needs an 'amendment_selection'")
 
+    automatic = build_automatic(fields, place)
     effects = Dict(key => block_field(fields, key, place) for key in PASSING_EFFECTS if haskey(fields, key))
     return Sway(
         item.key,
@@ -263,13 +295,14 @@ function build_sway(item, file)
         field(fields, "weight", place, Scalar("1")),
         block_field(fields, "would_sponsor", place, always()),
         block_field(fields, "can_be_target", place, always()),
+        build_targets(fields, automatic !== nothing, place),
         haskey(fields, "amenability_threshold") ? field(fields, "amenability_threshold", place) : nothing,
         selection,
         needs_amendment,
         build_stance_changes(fields, place),
         block_field(fields, "on_confirm", place, Block()),
         filter(effect -> !isempty(effect.second.items), effects),
-        build_automatic(fields, place),
+        automatic,
     )
 end
 
@@ -302,6 +335,7 @@ body(value::Block) = value.items
 body(value::Scalar) = Any[set("value", value)]
 
 is_automatic(sway) = sway.automatic !== nothing
+selects(modes...) = sway -> sway.targets.mode in modes
 is_sway(s; sway = "scope:sway") = set(sway, "flag:$(s.key)")
 in_hand(sway) = set("is_target_in_variable_list", hand_entry(sway))
 hand_entry(sway) = block(set("name", "bpm_sway_hand"), set("target", "flag:$(sway.key)"))
@@ -361,8 +395,18 @@ function stance_change_value(sway)
     return block(set("value", 0), changes..., signs...)
 end
 
-in_played_sway(text::String) =
-    replace(text, r"\bscope:(sponsor|target)\b" => SubstitutionString("$PLAYED_SWAY_SCOPE.var:bpm_sway_\\1"))
+replace_target_checks(value::Scalar, check) = value
+replace_target_checks(value::Block, check) = Block(Any[replace_target_checks(item, check) for item in value.items])
+replace_target_checks(item::Field, check) = is_target_check(item) ? check :
+    Field(item.key, item.operator, replace_target_checks(item.value, check), item.line)
+
+const IS_CHECKED_TARGET = set("this", "scope:checked_target")
+const IS_PREDICTED_TARGET = set("bpm_ig_is_target_of_sway", true)
+const IS_PLAYED_TARGET = set(PLAYED_SWAY_SCOPE, block(
+    set("is_target_in_variable_list", block(set("name", "bpm_sway_targets"), set("target", "prev"))),
+))
+
+in_played_sway(text::String) = replace(text, r"\bscope:sponsor\b" => "$PLAYED_SWAY_SCOPE.var:bpm_sway_sponsor")
 in_played_sway(value::Scalar) = Scalar(in_played_sway(value.text))
 in_played_sway(value::Block) = Block(Any[in_played_sway(item) for item in value.items])
 in_played_sway(item::Field) = Field(in_played_sway(item.key), item.operator, in_played_sway(item.value), item.line)
@@ -383,14 +427,28 @@ function trigger_definitions(sways)
     push!(definitions,
         Definition("this = ig, scope:law, scope:sway", "bpm_sway_would_sponsor",
             for_sway(sways, s -> s.would_sponsor.items)),
-        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_can_be_target",
+        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment, scope:checked_target", "bpm_sway_can_be_target",
             for_sway(sways, s -> s.can_be_target.items)),
+        Definition("scope:sway", "bpm_sway_selects_all_targets",
+            is_any_sway(filter(selects(ALL_TARGETS), sways))),
+        Definition("scope:sway", "bpm_sway_selects_one_target",
+            is_any_sway(filter(selects(ONE_TARGET), sways))),
+        Definition("scope:sway", "bpm_sway_player_selects_targets",
+            is_any_sway(filter(selects(PLAYER_TARGET_SELECTIONS...), sways))),
+        Definition("scope:sway", "bpm_sway_player_selects_several_targets",
+            is_any_sway(filter(selects(PLAYER_ANY_TARGETS), sways))),
         Definition("this = country, scope:sway", "bpm_sway_is_against_law",
             for_sway(sided, s -> [against_law(s)]; otherwise = set("bpm_player_opposes_enactment", true))),
         Definition("scope:sway", "bpm_sway_needs_amendment",
             is_any_sway(filter(s -> s.needs_amendment, sways))),
         Definition("scope:law, scope:sway, scope:sponsor", "bpm_sway_has_amendment_candidate",
             for_sway(selecting, s -> [set("scope:law", block(set("any_$(s.selection.from)", block(
+                set(amendment_list(s).candidate, true),
+                set(amendment_weight(s), 0; operator = ">"),
+            ))))])),
+        Definition("scope:law, scope:sway, scope:sponsor, scope:predicted_amendment", "bpm_sway_predicted_amendment_is_possible",
+            for_sway(selecting, s -> [set("scope:law", block(set("any_$(s.selection.from)", block(
+                set("scope:predicted_amendment", amendment_list(s).item_link),
                 set(amendment_list(s).candidate, true),
                 set(amendment_weight(s), 0; operator = ">"),
             ))))])),
@@ -409,13 +467,15 @@ function value_definitions(sways)
         Definition("this = ig (sponsor), scope:law, scope:sway", "bpm_sway_automatic_sponsor_weight",
             sum_for_sway(automatic, s -> set("add", s.automatic.sponsor_weight))),
         Definition("this = ig (target), scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_automatic_target_weight",
-            sum_for_sway(automatic, s -> set("add", s.automatic.target_weight))),
+            sum_for_sway(filter(selects(ONE_TARGET), sways), s -> set("add", s.targets.weight))),
         Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate", "bpm_sway_amenability_threshold",
             sum_for_sway(demanding, s -> set("add", s.amenability_threshold))),
-        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:target", "bpm_sway_stance_change",
-            sum_for_sway(changing, s -> set("add", stance_change_value(s)))),
+        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:checked_target", "bpm_sway_stance_change_as_target",
+            sum_for_sway(changing, s -> set("add", replace_target_checks(stance_change_value(s), IS_CHECKED_TARGET)))),
+        Definition("this = ig, scope:law, scope:sway, scope:sponsor, scope:best_target", "bpm_sway_stance_change",
+            sum_for_sway(changing, s -> set("add", replace_target_checks(stance_change_value(s), IS_PREDICTED_TARGET)))),
         Definition("this = ig, $PLAYED_SWAY_SCOPE", "bpm_ongoing_sway_stance_change",
-            sum_for_sway(changing, s -> set("add", in_played_sway(stance_change_value(s))); sway = "$PLAYED_SWAY_SCOPE.var:bpm_sway_type")),
+            sum_for_sway(changing, s -> set("add", replace_target_checks(in_played_sway(stance_change_value(s)), IS_PLAYED_TARGET)); sway = "$PLAYED_SWAY_SCOPE.var:bpm_sway_type")),
         Definition("this = container", "bpm_played_sway_has_stance_changes",
             sum_for_sway(changing, s -> set("add", 1); sway = "var:bpm_sway_type")),
         Definition("this = law, scope:law, scope:sway, scope:sponsor", "bpm_sway_predict_amendment",
@@ -451,7 +511,10 @@ function effect_definitions(sways)
         run = Any[]
         haskey(s.passing_effects, "effect") && append!(run, s.passing_effects["effect"].items)
         haskey(s.passing_effects, "sponsor_effect") && push!(run, set("scope:sponsor", s.passing_effects["sponsor_effect"]))
-        haskey(s.passing_effects, "target_effect") && push!(run, set("scope:target", s.passing_effects["target_effect"]))
+        haskey(s.passing_effects, "target_effect") && push!(run, set("every_in_list", block(
+            set("list", TARGET_LIST),
+            s.passing_effects["target_effect"].items...,
+        )))
         return if_sway(s, run...)
     end
 
@@ -470,9 +533,9 @@ function effect_definitions(sways)
             block(set("random_list", block(set("$NO_AUTOMATIC_SWAY_WEIGHT", block()), (roll(s) for s in automatic)...)))),
         Definition("this = law, scope:law, scope:sway, scope:sponsor", "bpm_sway_predict_amendment_effect",
             block((if_sway(s, predict_amendment(s)) for s in selecting)...)),
-        Definition("this = country, scope:law, scope:sway, scope:sponsor, scope:target", "bpm_sway_passing_effects",
+        Definition("this = country, scope:law, scope:sway, scope:sponsor, target_list = list of igs", "bpm_sway_passing_effects",
             block((passing(s) for s in affecting)...)),
-        Definition("this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:amendment_candidate", "bpm_sway_on_confirm",
+        Definition("this = country, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment, target_list = list of igs", "bpm_sway_on_confirm",
             block((if_sway(s, s.on_confirm.items...) for s in confirming)...)),
     ]
 end

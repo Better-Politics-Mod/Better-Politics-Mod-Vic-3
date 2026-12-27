@@ -71,12 +71,40 @@ bpm_ig_can_sponsor_automatic_sway = {
 }
 
 # this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
-bpm_ig_can_be_target_of_automatic_sway = {
+bpm_ig_is_willing_target_of_sway = {
 	is_marginal = no
 	bpm_interest_group_is_activated = yes
 	NOT = { this = scope:sponsor }
-	bpm_sway_automatic_target_weight > 0
+	trigger_if = {
+		limit = { bpm_sway_selects_one_target = yes }
+		bpm_sway_automatic_target_weight > 0
+	}
 	bpm_ig_can_be_swayed = yes
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment, scope:best_target
+bpm_ig_is_target_of_sway = {
+	is_marginal = no
+	bpm_interest_group_is_activated = yes
+	NOT = { this = scope:sponsor }
+	trigger_if = {
+		limit = { bpm_sway_selects_all_targets = yes }
+		bpm_ig_can_be_affected_by_sway = yes
+	}
+	trigger_else_if = {
+		limit = { bpm_sway_selects_one_target = yes }
+		scope:best_target ?= this
+	}
+	trigger_else = {
+		bpm_ig_is_picked_sway_target = yes
+	}
+}
+
+# this = ig
+bpm_ig_is_picked_sway_target = {
+	owner = {
+		is_target_in_variable_list = { name = bpm_sway_targets target = prev }
+	}
 }
 
 # this = ig
@@ -175,9 +203,25 @@ bpm_ig_would_sponsor_sway = {
 }
 
 # this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
-bpm_ig_can_be_swayed = {
-	save_temporary_scope_as = target
+bpm_ig_can_be_affected_by_sway = {
+	save_temporary_scope_as = checked_target
 	bpm_sway_can_be_target = yes
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
+bpm_ig_can_be_selected_for_sway = {
+	trigger_if = {
+		limit = { bpm_sway_selects_all_targets = yes }
+		bpm_ig_can_be_affected_by_sway = yes
+	}
+	trigger_else = {
+		bpm_ig_can_be_swayed = yes
+	}
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:amendment_candidate, scope:predicted_amendment
+bpm_ig_can_be_swayed = {
+	bpm_ig_can_be_affected_by_sway = yes
 	custom_tooltip = {
 		text = BPM_SWAY_REQ_NOT_STRONGLY_ON_SIDE
 		bpm_ig_law_support_for_player_side_value < 2
@@ -272,7 +316,7 @@ bpm_ig_is_selectable_for_sway = {
 		limit = {
 			OR = {
 				owner.var:bpm_sway_sponsor = this
-				owner.var:bpm_sway_target ?= this
+				bpm_ig_is_picked_sway_target = yes
 			}
 		}
 		always = yes
@@ -282,15 +326,96 @@ bpm_ig_is_selectable_for_sway = {
 	}
 }
 
+# this = ig
+bpm_ig_is_target_of_selected_sway = {
+	owner = { bpm_sway_sponsor_is_selected = yes }
+	bpm_ig_selected_sway_is_target_value > 0
+}
+
 # this = country
-bpm_selected_sway_can_be_played = {
+bpm_sway_sponsor_is_selected = {
 	enacting_any_law = yes
-	has_variable = bpm_sway_side
 	has_variable = bpm_sway_selected
 	has_variable = bpm_sway_sponsor
-	has_variable = bpm_sway_target
-	var:bpm_sway_sponsor = { bpm_ig_can_sponsor_selected_sway = yes }
-	var:bpm_sway_target = { bpm_ig_can_be_target_of_selected_sway = yes }
+}
+
+# this = country
+bpm_player_picks_sway_targets = {
+	var:bpm_sway_selected = { save_temporary_scope_as = sway }
+	bpm_sway_player_selects_targets = yes
+}
+
+# this = country
+bpm_player_picked_sway_targets = {
+	has_variable_list = bpm_sway_targets
+	any_in_list = {
+		variable = bpm_sway_targets
+		exists = this
+	}
+}
+
+# this = country
+bpm_selected_sway_has_prediction = {
+	bpm_sway_sponsor_is_selected = yes
+	trigger_if = {
+		limit = { bpm_player_picks_sway_targets = yes }
+		bpm_player_picked_sway_targets = yes
+	}
+}
+
+# this = country
+bpm_selected_sway_lacks_willing_targets = {
+	bpm_sway_sponsor_is_selected = yes
+	bpm_selected_sway_has_willing_target = no
+}
+
+# this = country
+bpm_selected_sway_has_willing_target = {
+	bpm_selected_sway_scopes = 0
+	any_interest_group = { bpm_ig_is_willing_target_of_sway = yes }
+}
+
+# this = country
+bpm_selected_sway_has_targets = {
+	bpm_selected_sway_has_prediction = yes
+	trigger_if = {
+		limit = { bpm_player_picks_sway_targets = no }
+		bpm_selected_sway_has_willing_target = yes
+	}
+}
+
+# this = country
+bpm_selected_sway_sponsor_is_valid = {
+	currently_enacting_law = { save_temporary_scope_as = law }
+	var:bpm_sway_selected = { save_temporary_scope_as = sway }
+	var:bpm_sway_sponsor = {
+		save_temporary_scope_as = sponsor
+		bpm_ig_would_sponsor_sway = yes
+	}
+	trigger_if = {
+		limit = { has_variable = bpm_sway_predicted_amendment }
+		var:bpm_sway_predicted_amendment = { save_temporary_scope_as = predicted_amendment }
+		bpm_sway_predicted_amendment_is_possible = yes
+	}
+	trigger_else = {
+		bpm_sway_needs_amendment = no
+	}
+}
+
+# this = country
+bpm_selected_sway_can_be_played = {
+	has_variable = bpm_sway_side
+	bpm_selected_sway_has_targets = yes
+	bpm_selected_sway_sponsor_is_valid = yes
+	trigger_if = {
+		limit = { bpm_player_picks_sway_targets = yes }
+		NOT = {
+			any_in_list = {
+				variable = bpm_sway_targets
+				bpm_ig_can_be_target_of_selected_sway = no
+			}
+		}
+	}
 }
 
 # this = ig
@@ -308,7 +433,7 @@ bpm_ig_meets_selected_sway_requirements = {
 		}
 		trigger_if = {
 			limit = { owner.bpm_selected_sway_scopes = 0 }
-			bpm_ig_can_be_swayed = yes
+			bpm_ig_can_be_selected_for_sway = yes
 		}
 	}
 }

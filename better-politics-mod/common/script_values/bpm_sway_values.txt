@@ -80,8 +80,8 @@ bpm_amendment_sway_weight = {
 	scope:sponsor = { add = bpm_sway_amendment_weight }
 }
 
-# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
-bpm_ig_sway_unclamped_change_value = {
+# this = ig, scope:law, scope:predicted_amendment
+bpm_ig_sway_amendment_change_value = {
 	value = 0
 	if = {
 		limit = { exists = scope:predicted_amendment }
@@ -96,16 +96,46 @@ bpm_ig_sway_unclamped_change_value = {
 			}
 		}
 	}
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:best_target
+bpm_ig_sway_unclamped_change_value = {
+	value = bpm_ig_sway_amendment_change_value
 	add = bpm_sway_stance_change
 }
 
-# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:checked_target
 bpm_ig_sway_change_for_player_side_value = {
-	value = bpm_ig_sway_unclamped_change_value
+	value = bpm_ig_sway_amendment_change_value
+	add = bpm_sway_stance_change_as_target
 	multiply = owner.bpm_sway_side_sign
 }
 
-# this = ig, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:checked_target
+bpm_ig_sway_actual_change_for_player_side_value = {
+	value = bpm_ig_sway_amendment_change_value
+	add = bpm_sway_stance_change_as_target
+	add = bpm_ig_law_support_unclamped_value
+	if = {
+		limit = { bpm_ig_refuses_enacting_coalition = yes }
+		max = -1
+	}
+	min = -2
+	max = 2
+	subtract = bpm_ig_law_support_total_value
+	multiply = owner.bpm_sway_side_sign
+}
+
+# this = country, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:best_target
+bpm_country_sway_targets_change = {
+	value = 0
+	every_interest_group = {
+		limit = { bpm_ig_is_target_of_sway = yes }
+		add = bpm_ig_sway_unclamped_change_value
+	}
+}
+
+# this = ig, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:best_target
 bpm_ig_law_support_with_sway_value = {
 	value = bpm_ig_sway_unclamped_change_value
 	add = bpm_ig_law_support_unclamped_value
@@ -117,7 +147,7 @@ bpm_ig_law_support_with_sway_value = {
 	max = 2
 }
 
-# this = country, scope:law, scope:sway, scope:sponsor, scope:target, scope:predicted_amendment
+# this = country, scope:law, scope:sway, scope:sponsor, scope:predicted_amendment, scope:best_target
 bpm_country_yea_votes_with_sway = {
 	value = 0
 	every_interest_group = {
@@ -136,11 +166,20 @@ bpm_selected_sway_scopes = {
 	currently_enacting_law = { save_temporary_scope_as = law }
 	var:bpm_sway_selected = { save_temporary_scope_as = sway }
 	var:bpm_sway_sponsor = { save_temporary_scope_as = sponsor }
-	var:bpm_sway_target ?= { save_temporary_scope_as = target }
-	scope:law = { add = bpm_sway_predict_amendment }
+	var:bpm_sway_predicted_amendment ?= { save_temporary_scope_as = predicted_amendment }
 	if = {
 		limit = { exists = scope:predicted_amendment }
 		scope:predicted_amendment = { save_temporary_scope_as = amendment_candidate }
+	}
+	if = {
+		limit = { bpm_sway_selects_one_target = yes }
+		ordered_interest_group = {
+			limit = { bpm_ig_is_willing_target_of_sway = yes }
+			order_by = bpm_sway_automatic_target_weight
+			position = 0
+			check_range_bounds = no
+			save_temporary_scope_as = best_target
+		}
 	}
 }
 
@@ -151,9 +190,14 @@ bpm_selected_sway_yea_votes = {
 }
 
 # this = ig
-bpm_ig_selected_sway_support_change = {
+bpm_ig_selected_sway_support = {
 	value = owner.bpm_selected_sway_scopes
 	add = bpm_ig_law_support_with_sway_value
+}
+
+# this = ig
+bpm_ig_selected_sway_support_change = {
+	value = bpm_ig_selected_sway_support
 	subtract = bpm_ig_law_support_total_value
 }
 
@@ -161,7 +205,16 @@ bpm_ig_selected_sway_support_change = {
 bpm_ig_selected_sway_target_value = {
 	value = owner.bpm_selected_sway_scopes
 	if = {
-		limit = { bpm_ig_can_be_swayed = yes }
+		limit = { bpm_ig_can_be_selected_for_sway = yes }
+		add = 1
+	}
+}
+
+# this = ig
+bpm_ig_selected_sway_is_target_value = {
+	value = owner.bpm_selected_sway_scopes
+	if = {
+		limit = { bpm_ig_is_target_of_sway = yes }
 		add = 1
 	}
 }
@@ -210,6 +263,15 @@ bpm_played_sway_moved_igs = {
 }
 
 # this = container
+bpm_played_sway_targets = {
+	value = 0
+	every_in_list = {
+		variable = bpm_sway_targets
+		add = 1
+	}
+}
+
+# this = container
 bpm_played_sway_votes_change = {
 	value = var:bpm_sway_votes_after
 	subtract = var:bpm_sway_votes_before
@@ -247,7 +309,7 @@ bpm_ig_automatic_sway_targets = {
 	}
 	owner = {
 		every_interest_group = {
-			limit = { bpm_ig_can_be_target_of_automatic_sway = yes }
+			limit = { bpm_ig_is_willing_target_of_sway = yes }
 			add = 1
 		}
 	}

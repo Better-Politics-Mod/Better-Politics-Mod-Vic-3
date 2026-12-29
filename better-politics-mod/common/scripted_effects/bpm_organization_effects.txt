@@ -1,0 +1,161 @@
+﻿# this = country
+bpm_create_organization = {
+	create_container = {
+		parent = this
+		save_scope_as = new_organization
+	}
+	scope:new_organization ?= {
+		set_variable = { name = bpm_organization_flair value = $flair$ }
+	}
+	add_to_variable_list = { name = bpm_organizations target = scope:new_organization }
+}
+
+# this = organization
+bpm_add_core_resolution = {
+	add_to_variable_list = { name = bpm_core_resolutions target = flag:$resolution$ }
+}
+
+# this = country
+bpm_disband_organization = {
+	if = {
+		limit = {
+			bpm_country_has_organization = { core_resolution = $core_resolution$ }
+		}
+		random_in_list = {
+			variable = bpm_organizations
+			limit = {
+				bpm_organization_has_core_resolution = { resolution = $core_resolution$ }
+			}
+			save_scope_as = disbanded_organization
+		}
+		remove_list_variable = { name = bpm_organizations target = scope:disbanded_organization }
+		scope:disbanded_organization = { destroy_container = yes }
+		clear_saved_scope = disbanded_organization
+	}
+}
+
+# this = country
+bpm_form_provisional_government = {
+	bpm_create_postrev_lobbies = yes
+	bpm_disband_organization = { core_resolution = bpm_resolution_revolutionary_coalition }
+	bpm_create_organization = { flair = flag:bpm_organization_provisional_government }
+	scope:new_organization ?= {
+		bpm_add_core_resolution = { resolution = bpm_resolution_revolutionary_coalition }
+		bpm_add_core_resolution = { resolution = bpm_resolution_rule_by_debate }
+		bpm_update_organization = yes
+	}
+	clear_saved_scope = new_organization
+}
+
+# this = country
+bpm_update_organizations = {
+	if = {
+		limit = { has_variable_list = bpm_organizations }
+		every_in_list = {
+			variable = bpm_organizations
+			bpm_update_organization = yes
+		}
+	}
+}
+
+# this = organization
+bpm_update_organization = {
+	save_scope_as = organization
+	bpm_run_monthly_effects_of_resolutions = yes
+}
+
+# this = organization, scope:organization
+bpm_hold_monthly_debate = {
+	if = {
+		limit = { has_variable = bpm_debated_resolution }
+		change_variable = { name = bpm_debate_months add = 1 }
+		if = {
+			limit = { var:bpm_debate_months >= bpm_debate_duration }
+			bpm_conclude_debate = yes
+		}
+	}
+	if = {
+		limit = {
+			NOT = { has_variable = bpm_debated_resolution }
+		}
+		bpm_start_next_debate = yes
+	}
+}
+
+# this = organization, scope:organization
+bpm_conclude_debate = {
+	var:bpm_debated_resolution = { save_scope_as = resolution }
+	remove_variable = bpm_debated_resolution
+	remove_variable = bpm_debate_months
+	if = {
+		limit = { bpm_resolution_change_has_majority = yes }
+		if = {
+			limit = { bpm_resolution_is_in_force = yes }
+			bpm_repeal_resolution = yes
+		}
+		else = {
+			bpm_pass_resolution = yes
+		}
+	}
+}
+
+# this = organization, scope:organization, scope:resolution
+bpm_repeal_resolution = {
+	remove_list_variable = { name = bpm_passed_resolutions target = scope:resolution }
+	bpm_resolution_on_repeal = yes
+}
+
+# this = organization, scope:organization, scope:resolution
+bpm_pass_resolution = {
+	if = {
+		limit = { bpm_resolution_category_is_decided = yes }
+		random_in_list = {
+			variable = bpm_passed_resolutions
+			limit = {
+				save_temporary_scope_as = judged_resolution
+				bpm_resolutions_share_category = yes
+			}
+			save_scope_as = replaced_resolution
+		}
+		scope:resolution = { save_scope_as = passed_resolution }
+		scope:replaced_resolution = { save_scope_as = resolution }
+		bpm_repeal_resolution = yes
+		scope:passed_resolution = { save_scope_as = resolution }
+		clear_saved_scope = replaced_resolution
+		clear_saved_scope = passed_resolution
+	}
+	add_to_variable_list = { name = bpm_passed_resolutions target = scope:resolution }
+	bpm_resolution_on_pass = yes
+}
+
+# this = organization, scope:organization
+bpm_start_next_debate = {
+	set_local_variable = { name = bpm_most_influence value = 0 }
+	set_local_variable = { name = bpm_most_appeal value = 0 }
+	bpm_consider_resolutions_for_debate = yes
+	if = {
+		limit = { has_variable = bpm_debated_resolution }
+		set_variable = { name = bpm_debate_months value = 0 }
+	}
+}
+
+# this = organization, scope:organization
+bpm_consider_resolution_for_debate = {
+	set_local_variable = { name = bpm_considered_resolution value = flag:$resolution$ }
+	local_var:bpm_considered_resolution = { save_scope_as = resolution }
+	if = {
+		limit = {
+			bpm_resolution_change_has_majority = yes
+			OR = {
+				bpm_resolution_influence_for_change > local_var:bpm_most_influence
+				AND = {
+					bpm_resolution_influence_for_change = local_var:bpm_most_influence
+					bpm_resolution_change_appeal > local_var:bpm_most_appeal
+				}
+			}
+		}
+		set_variable = { name = bpm_debated_resolution value = scope:resolution }
+		set_local_variable = { name = bpm_most_influence value = bpm_resolution_influence_for_change }
+		set_local_variable = { name = bpm_most_appeal value = bpm_resolution_change_appeal }
+	}
+}

@@ -1,0 +1,96 @@
+﻿# this = country
+bpm_country_has_organization = {
+	has_variable_list = bpm_organizations
+	any_in_list = {
+		variable = bpm_organizations
+		bpm_organization_has_core_resolution = { resolution = $core_resolution$ }
+	}
+}
+
+# this = organization
+bpm_organization_has_core_resolution = {
+	has_variable_list = bpm_core_resolutions
+	is_target_in_variable_list = { name = bpm_core_resolutions target = flag:$resolution$ }
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_is_in_force = {
+	scope:organization = {
+		OR = {
+			AND = {
+				has_variable_list = bpm_core_resolutions
+				is_target_in_variable_list = { name = bpm_core_resolutions target = scope:resolution }
+			}
+			AND = {
+				has_variable_list = bpm_passed_resolutions
+				is_target_in_variable_list = { name = bpm_passed_resolutions target = scope:resolution }
+			}
+		}
+	}
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_change_has_majority = {
+	bpm_resolution_influence_for_change > bpm_resolution_influence_against_change
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_category_is_decided = {
+	scope:organization = {
+		has_variable_list = bpm_passed_resolutions
+		any_in_list = {
+			variable = bpm_passed_resolutions
+			save_temporary_scope_as = judged_resolution
+			bpm_resolutions_share_category = yes
+		}
+	}
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_is_debated = {
+	scope:organization = {
+		has_variable = bpm_debated_resolution
+		var:bpm_debated_resolution = scope:resolution
+	}
+}
+
+# scope:organization, scope:resolution
+bpm_debate_would_replace_resolution = {
+	bpm_resolution_is_debated = no
+	bpm_resolution_is_in_force = yes
+	scope:organization = {
+		has_variable = bpm_debated_resolution
+		var:bpm_debated_resolution = { save_temporary_scope_as = judged_resolution }
+	}
+	bpm_resolutions_share_category = yes
+}
+
+# this = country, scope:resolution
+bpm_country_has_resolution_in_force = {
+	has_variable_list = bpm_organizations
+	any_in_list = {
+		variable = bpm_organizations
+		has_variable_list = bpm_passed_resolutions
+		is_target_in_variable_list = { name = bpm_passed_resolutions target = scope:resolution }
+	}
+}
+
+# scope:resolution, scope:judged_resolution
+bpm_resolutions_share_category = {
+	is_key_in_global_variable_map = { name = bpm_resolution_categories target = scope:resolution }
+	is_key_in_global_variable_map = { name = bpm_resolution_categories target = scope:judged_resolution }
+	"global_variable_map(bpm_resolution_categories|scope:resolution)" = "global_variable_map(bpm_resolution_categories|scope:judged_resolution)"
+}
+
+# scope:organization, scope:category
+bpm_category_is_decided = {
+	scope:organization = {
+		has_variable_list = bpm_passed_resolutions
+		any_in_list = {
+			variable = bpm_passed_resolutions
+			save_temporary_scope_as = judged_resolution
+			is_key_in_global_variable_map = { name = bpm_resolution_categories target = scope:judged_resolution }
+			"global_variable_map(bpm_resolution_categories|scope:judged_resolution)" = scope:category
+		}
+	}
+}

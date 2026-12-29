@@ -1,0 +1,150 @@
+﻿bpm_debate_duration = 3
+
+# this = lobby, scope:organization
+bpm_lobby_influence_weight = {
+	value = 1
+}
+
+# scope:organization
+bpm_organization_influence_weight = {
+	value = 0
+	scope:organization.parent = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = { bpm_lobby_is_in_organization = yes }
+			add = bpm_lobby_influence_weight
+		}
+	}
+}
+
+# this = lobby, scope:organization
+bpm_lobby_influence = {
+	value = bpm_lobby_influence_weight
+	divide = {
+		value = bpm_organization_influence_weight
+		min = 1
+	}
+}
+
+# this = lobby, scope:organization, scope:resolution
+bpm_lobby_current_stance = {
+	value = 0
+	if = {
+		limit = { bpm_resolution_category_is_decided = yes }
+		add = bpm_lobby_judged_resolution_stance
+	}
+}
+
+# this = lobby, scope:organization, scope:resolution
+bpm_lobby_proposed_stance = {
+	value = 0
+	if = {
+		limit = { bpm_resolution_is_in_force = no }
+		scope:resolution = { save_temporary_scope_as = judged_resolution }
+		add = bpm_lobby_judged_resolution_stance
+	}
+}
+
+# this = lobby, scope:organization, scope:resolution
+bpm_lobby_change_stance = {
+	value = bpm_lobby_proposed_stance
+	subtract = bpm_lobby_current_stance
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_influence_for_change = {
+	value = 0
+	scope:organization.parent = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = {
+				bpm_lobby_is_in_organization = yes
+				bpm_lobby_change_stance > 0
+			}
+			add = bpm_lobby_influence_weight
+		}
+	}
+	divide = {
+		value = bpm_organization_influence_weight
+		min = 1
+	}
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_influence_against_change = {
+	value = 0
+	scope:organization.parent = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = {
+				bpm_lobby_is_in_organization = yes
+				bpm_lobby_change_stance < 0
+			}
+			add = bpm_lobby_influence_weight
+		}
+	}
+	divide = {
+		value = bpm_organization_influence_weight
+		min = 1
+	}
+}
+
+# scope:organization, scope:resolution
+bpm_resolution_change_appeal = {
+	value = 0
+	scope:organization.parent = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = { bpm_lobby_is_in_organization = yes }
+			add = {
+				value = bpm_lobby_change_stance
+				multiply = bpm_lobby_influence_weight
+			}
+		}
+	}
+}
+
+# this = organization
+bpm_debate_months_left = {
+	value = bpm_debate_duration
+	if = {
+		limit = { has_variable = bpm_debate_months }
+		subtract = var:bpm_debate_months
+	}
+}
+
+# this = lobby, scope:organization
+bpm_lobby_debate_current_stance = {
+	value = 0
+	if = {
+		limit = {
+			scope:organization = { has_variable = bpm_debated_resolution }
+		}
+		scope:organization.var:bpm_debated_resolution = { save_temporary_scope_as = resolution }
+		add = bpm_lobby_current_stance
+	}
+}
+
+# this = lobby, scope:organization
+bpm_lobby_debate_proposed_stance = {
+	value = 0
+	if = {
+		limit = {
+			scope:organization = { has_variable = bpm_debated_resolution }
+		}
+		scope:organization.var:bpm_debated_resolution = { save_temporary_scope_as = resolution }
+		add = bpm_lobby_proposed_stance
+	}
+}
+
+# this = lobby, scope:organization
+bpm_lobby_debate_change_stance = {
+	value = 0
+	if = {
+		limit = {
+			scope:organization = { has_variable = bpm_debated_resolution }
+		}
+		scope:organization.var:bpm_debated_resolution = { save_temporary_scope_as = resolution }
+		add = bpm_lobby_change_stance
+	}
+}

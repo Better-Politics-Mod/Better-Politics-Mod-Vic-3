@@ -13,6 +13,33 @@ bpm_organization_has_core_resolution = {
 	is_target_in_variable_list = { name = bpm_core_resolutions target = flag:$resolution$ }
 }
 
+# this = organization
+bpm_organization_has_passed_resolution = {
+	has_variable_list = bpm_passed_resolutions
+	is_target_in_variable_list = { name = bpm_passed_resolutions target = flag:$resolution$ }
+}
+
+# this = organization, scope:law
+bpm_organization_sponsors_docket_law = {
+	scope:law.type = { save_temporary_scope_as = sponsored_law_type }
+	bpm_organization_sponsors_law_type = yes
+}
+
+# this = country, scope:sponsored_law_type
+bpm_any_organization_sponsors_law_type = {
+	has_variable_list = bpm_organizations
+	any_in_list = {
+		variable = bpm_organizations
+		bpm_organization_sponsors_law_type = yes
+	}
+}
+
+# this = country
+bpm_any_organization_sponsors_law = {
+	law_type:$law$ = { save_temporary_scope_as = sponsored_law_type }
+	bpm_any_organization_sponsors_law_type = yes
+}
+
 # scope:organization, scope:resolution
 bpm_resolution_is_in_force = {
 	scope:organization = {
@@ -35,13 +62,16 @@ bpm_resolution_change_has_majority = {
 }
 
 # scope:organization, scope:resolution
-bpm_resolution_category_is_decided = {
+bpm_resolution_or_alternative_is_in_force = {
 	scope:organization = {
 		has_variable_list = bpm_passed_resolutions
 		any_in_list = {
 			variable = bpm_passed_resolutions
 			save_temporary_scope_as = judged_resolution
-			bpm_resolutions_share_category = yes
+			OR = {
+				scope:resolution = scope:judged_resolution
+				bpm_resolutions_are_mutually_exclusive = yes
+			}
 		}
 	}
 }
@@ -62,7 +92,7 @@ bpm_debate_would_replace_resolution = {
 		has_variable = bpm_debated_resolution
 		var:bpm_debated_resolution = { save_temporary_scope_as = judged_resolution }
 	}
-	bpm_resolutions_share_category = yes
+	bpm_resolutions_are_mutually_exclusive = yes
 }
 
 # this = country, scope:resolution
@@ -76,10 +106,15 @@ bpm_country_has_resolution_in_force = {
 }
 
 # scope:resolution, scope:judged_resolution
-bpm_resolutions_share_category = {
+bpm_resolutions_are_mutually_exclusive = {
+	NOT = { scope:resolution = scope:judged_resolution }
 	is_key_in_global_variable_map = { name = bpm_resolution_categories target = scope:resolution }
 	is_key_in_global_variable_map = { name = bpm_resolution_categories target = scope:judged_resolution }
 	"global_variable_map(bpm_resolution_categories|scope:resolution)" = "global_variable_map(bpm_resolution_categories|scope:judged_resolution)"
+	is_target_in_global_variable_list = {
+		name = bpm_mutually_exclusive_resolution_categories
+		target = "global_variable_map(bpm_resolution_categories|scope:resolution)"
+	}
 }
 
 # scope:organization, scope:category

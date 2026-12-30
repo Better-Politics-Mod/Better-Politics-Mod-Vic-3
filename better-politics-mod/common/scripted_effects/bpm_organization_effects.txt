@@ -26,21 +26,35 @@ bpm_disband_organization = {
 			limit = {
 				bpm_organization_has_core_resolution = { resolution = $core_resolution$ }
 			}
-			save_scope_as = disbanded_organization
+			save_scope_as = organization
 		}
-		remove_list_variable = { name = bpm_organizations target = scope:disbanded_organization }
-		scope:disbanded_organization = { destroy_container = yes }
-		clear_saved_scope = disbanded_organization
+		scope:organization = { bpm_end_effects_of_resolutions = yes }
+		remove_list_variable = { name = bpm_organizations target = scope:organization }
+		scope:organization = { destroy_container = yes }
+		clear_saved_scope = organization
 	}
+}
+
+# this = organization, scope:organization
+bpm_end_effects_of_resolutions = {
+	if = {
+		limit = { has_variable_list = bpm_passed_resolutions }
+		every_in_list = {
+			variable = bpm_passed_resolutions
+			save_scope_as = resolution
+			scope:organization = { bpm_resolution_on_repeal = yes }
+		}
+	}
+	bpm_run_disband_effects_of_resolutions = yes
 }
 
 # this = country
 bpm_form_provisional_government = {
 	bpm_create_postrev_lobbies = yes
-	bpm_disband_organization = { core_resolution = bpm_resolution_revolutionary_coalition }
+	bpm_disband_organization = { core_resolution = bpm_resolution_revolutionary_provisional_government }
 	bpm_create_organization = { flair = flag:bpm_organization_provisional_government }
 	scope:new_organization ?= {
-		bpm_add_core_resolution = { resolution = bpm_resolution_revolutionary_coalition }
+		bpm_add_core_resolution = { resolution = bpm_resolution_revolutionary_provisional_government }
 		bpm_add_core_resolution = { resolution = bpm_resolution_rule_by_debate }
 		bpm_update_organization = yes
 	}
@@ -62,6 +76,91 @@ bpm_update_organizations = {
 bpm_update_organization = {
 	save_scope_as = organization
 	bpm_run_monthly_effects_of_resolutions = yes
+}
+
+# this = organization, scope:organization
+bpm_update_organization_zeal = {
+	if = {
+		limit = { has_variable = bpm_organization_zeal }
+		change_variable = { name = bpm_organization_zeal add = bpm_organization_zeal_change }
+		clamp_variable = { name = bpm_organization_zeal min = 0 max = 100 }
+	}
+	else = {
+		set_variable = { name = bpm_organization_zeal value = 100 }
+	}
+}
+
+# this = organization, scope:organization
+bpm_apply_lobby_approval_to_igs = {
+	bpm_remove_lobby_approval_from_igs = yes
+	parent = {
+		every_in_list = {
+			variable = bpm_revolution_victory_igs
+			limit = {
+				NOT = { bpm_ig_lobby_approval = 0 }
+			}
+			add_modifier = {
+				name = bpm_lobby_approval_of_organization
+				multiplier = bpm_ig_lobby_approval
+			}
+		}
+	}
+}
+
+# this = organization
+bpm_remove_lobby_approval_from_igs = {
+	parent = {
+		every_interest_group = { bpm_remove_lobby_approval = yes }
+	}
+}
+
+# this = ig
+bpm_remove_lobby_approval = {
+	if = {
+		limit = { has_modifier = bpm_lobby_approval_of_organization }
+		remove_modifier = bpm_lobby_approval_of_organization
+	}
+}
+
+# this = organization
+bpm_apply_popular_power = {
+	bpm_remove_popular_power = { modifier = $modifier$ }
+	if = {
+		limit = {
+			NOT = { bpm_popular_power_strength = 0 }
+		}
+		save_temporary_scope_as = zealous_organization
+		parent = {
+			add_modifier = {
+				name = $modifier$
+				multiplier = scope:zealous_organization.bpm_popular_power_strength
+			}
+		}
+	}
+	if = {
+		limit = { bpm_popular_power_strength < 0 }
+		save_temporary_scope_as = zealous_organization
+		parent = {
+			add_modifier = {
+				name = bpm_popular_power_old_order
+				multiplier = scope:zealous_organization.bpm_popular_power_old_order_strength
+			}
+		}
+	}
+}
+
+# this = organization
+bpm_remove_popular_power = {
+	parent = {
+		if = {
+			limit = { has_modifier = $modifier$ }
+			remove_modifier = $modifier$
+		}
+		if = {
+			limit = { has_modifier = bpm_popular_power_old_order }
+			remove_modifier = bpm_popular_power_old_order
+		}
+	}
 }
 
 # this = organization, scope:organization
@@ -108,12 +207,12 @@ bpm_repeal_resolution = {
 # this = organization, scope:organization, scope:resolution
 bpm_pass_resolution = {
 	if = {
-		limit = { bpm_resolution_category_is_decided = yes }
+		limit = { bpm_resolution_or_alternative_is_in_force = yes }
 		random_in_list = {
 			variable = bpm_passed_resolutions
 			limit = {
 				save_temporary_scope_as = judged_resolution
-				bpm_resolutions_share_category = yes
+				bpm_resolutions_are_mutually_exclusive = yes
 			}
 			save_scope_as = replaced_resolution
 		}

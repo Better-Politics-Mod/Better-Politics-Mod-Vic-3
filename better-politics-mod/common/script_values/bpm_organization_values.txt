@@ -26,11 +26,145 @@ bpm_lobby_influence = {
 	}
 }
 
+### APPROVAL
+bpm_lobby_approval_max = 10
+bpm_lobby_approval_min = -10
+
+# this = lobby, scope:organization
+bpm_lobby_approval_fraction = {
+	value = bpm_lobby_approval
+	divide = bpm_lobby_approval_max
+}
+
+# scope:organization
+bpm_organization_average_lobby_approval = {
+	value = 0
+	scope:organization.parent = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = { bpm_lobby_is_in_organization = yes }
+			add = {
+				value = bpm_lobby_approval
+				multiply = bpm_lobby_influence
+			}
+		}
+	}
+}
+
+# this = ig, scope:organization
+bpm_ig_lobby_approval = {
+	value = 0
+	save_temporary_scope_as = checked_ig
+	scope:checked_ig.owner = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = {
+				bpm_lobby_is_in_organization = yes
+				bpm_lobby_includes_ig = yes
+			}
+			add = bpm_lobby_approval
+		}
+	}
+	divide = {
+		value = bpm_ig_lobby_count
+		min = 1
+	}
+}
+
+# scope:checked_ig, scope:organization
+bpm_ig_lobby_count = {
+	value = 0
+	scope:checked_ig.owner = {
+		every_in_list = {
+			variable = bpm_lobbies
+			limit = {
+				bpm_lobby_is_in_organization = yes
+				bpm_lobby_includes_ig = yes
+			}
+			add = 1
+		}
+	}
+}
+
+### ZEAL
+bpm_zeal_change_per_expectation = 2
+bpm_zeal_change_per_lobby_approval = 0.25
+
+# this = organization, scope:organization
+bpm_organization_zeal_change = {
+	value = 0
+	add = {
+		value = bpm_organization_fulfilled_expectations
+		multiply = bpm_zeal_change_per_expectation
+		desc = "BPM_ZEAL_FROM_FULFILLED_EXPECTATIONS"
+	}
+	subtract = {
+		value = bpm_organization_unfulfilled_expectations
+		multiply = bpm_zeal_change_per_expectation
+		desc = "BPM_ZEAL_FROM_UNFULFILLED_EXPECTATIONS"
+	}
+	add = {
+		value = bpm_organization_average_lobby_approval
+		multiply = bpm_zeal_change_per_lobby_approval
+		desc = "BPM_ZEAL_FROM_LOBBY_APPROVAL"
+	}
+}
+
+# this = organization
+bpm_popular_power_strength = {
+	value = 0
+	if = {
+		limit = { has_variable = bpm_organization_zeal }
+		add = var:bpm_organization_zeal
+		subtract = 50
+		divide = 50
+	}
+}
+
+# this = organization
+bpm_popular_power_old_order_strength = {
+	value = bpm_popular_power_strength
+	multiply = -1
+	min = 0
+}
+
+### DOCKET
+# this = organization
+bpm_organization_docket_priority = {
+	value = 5
+	if = {
+		limit = { has_variable = bpm_organization_zeal }
+		add = {
+			value = var:bpm_organization_zeal
+			multiply = 0.1
+		}
+	}
+}
+
+# this = organization, scope:law
+bpm_organization_docket_law_pressure = {
+	scope:law.type = { save_temporary_scope_as = sponsored_law_type }
+	value = bpm_organization_docket_pressure
+}
+
+# this = country, scope:sponsored_law_type
+bpm_docket_pressure_from_organizations = {
+	value = 0
+	if = {
+		limit = { has_variable_list = bpm_organizations }
+		every_in_list = {
+			variable = bpm_organizations
+			add = bpm_organization_docket_pressure
+		}
+	}
+}
+
+### DEBATES
 # this = lobby, scope:organization, scope:resolution
 bpm_lobby_current_stance = {
 	value = 0
 	if = {
-		limit = { bpm_resolution_category_is_decided = yes }
+		limit = { bpm_resolution_or_alternative_is_in_force = yes }
 		add = bpm_lobby_judged_resolution_stance
 	}
 }

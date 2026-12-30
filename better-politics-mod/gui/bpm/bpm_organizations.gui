@@ -7,7 +7,6 @@
 @organization_list_row_width = 285
 @organization_list_height = 270
 @organization_category_list_width = 610
-@organization_category_row_width = 595
 @organization_category_spacing = 10
 @organization_category_text_offset = 56
 @organization_category_text_width = 220
@@ -123,6 +122,30 @@ types bpm_organizations_types {
 					using = fontsize_xl
 					text = "BPM_ORGANIZATION_NAME"
 				}
+
+				bpm_organization_zeal = {}
+			}
+		}
+	}
+
+	type bpm_organization_zeal = hbox {
+		visible = "[ScriptContainer.MakeScope.Var('bpm_organization_zeal').IsSet]"
+		spacing = 10
+		tooltip = "BPM_ORGANIZATION_ZEAL_TT"
+
+		textbox = {
+			autoresize = yes
+			align = right|nobaseline
+			using = fontsize_large
+			text = "BPM_ORGANIZATION_ZEAL"
+		}
+
+		gold_progressbar_horizontal = {
+			size = { 200 24 }
+			blockoverride "values" {
+				min = 0
+				max = 100
+				value = "[FixedPointToFloat(ScriptContainer.MakeScope.Var('bpm_organization_zeal').GetValue)]"
 			}
 		}
 	}
@@ -282,21 +305,34 @@ types bpm_organizations_types {
 		}
 	}
 
-	type bpm_resolution_category_row = widget {
-		size = { @organization_category_row_width 50 }
+	type bpm_resolution_category_row = flowcontainer {
+		spacing = @organization_category_spacing
 
-		hbox = {
-			size = { 100% 100% }
-			spacing = @organization_category_spacing
+		container = {
+			flowcontainer = {
+				direction = vertical
+				ignoreinvisible = yes
 
-			widget = {
-				size = { @organization_list_row_width 50 }
+				widget = {
+					visible = "[Not(GetScriptedGui('bpm_category_is_decided').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('category', MakeScopeFlag(Scope.GetFlagName)).End))]"
+					size = { @organization_list_row_width 50 }
 
-				background = {
-					using = entry_bg_simple
+					background = {
+						using = entry_bg_simple
+					}
+
+					textbox = {
+						position = { @organization_category_text_offset 24 }
+						size = { @organization_category_text_width 20 }
+						align = left|nobaseline
+						default_format = "#weak"
+						text = "BPM_ORGANIZATION_CATEGORY_UNDECIDED"
+					}
 				}
 
 				flowcontainer = {
+					direction = vertical
+					spacing = 4
 					ignoreinvisible = yes
 					datamodel = "[GetGlobalList(Scope.GetFlagName)]"
 					item = {
@@ -305,36 +341,35 @@ types bpm_organizations_types {
 						}
 					}
 				}
-
-				textbox = {
-					visible = "[Not(GetScriptedGui('bpm_category_is_decided').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('category', MakeScopeFlag(Scope.GetFlagName)).End))]"
-					position = { @organization_category_text_offset 24 }
-					size = { @organization_category_text_width 20 }
-					align = left|nobaseline
-					default_format = "#weak"
-					text = "BPM_ORGANIZATION_CATEGORY_UNDECIDED"
-				}
-
-				textbox = {
-					position = { @organization_category_text_offset 5 }
-					size = { @organization_category_text_width 20 }
-					align = left|nobaseline
-					elide = right
-					using = fontsize_small
-					default_format = "#weak"
-					text = "BPM_RESOLUTION_NAME"
-					alwaystransparent = yes
-				}
 			}
 
-			overlappingitembox = {
-				layoutpolicy_horizontal = expanding
-				layoutpolicy_vertical = preferred
-				spacing = 4
-				datamodel = "[GetGlobalList(Scope.GetFlagName)]"
-				item = {
-					bpm_resolution_alternative = {
-						visible = "[Not(GetScriptedGui('bpm_resolution_is_in_force').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('resolution', MakeScopeFlag(Scope.GetFlagName)).End))]"
+			textbox = {
+				position = { @organization_category_text_offset 5 }
+				size = { @organization_category_text_width 20 }
+				align = left|nobaseline
+				elide = right
+				using = fontsize_small
+				default_format = "#weak"
+				text = "BPM_RESOLUTION_NAME"
+				alwaystransparent = yes
+			}
+		}
+
+		widget = {
+			size = { @organization_alternatives_width 50 }
+
+			hbox = {
+				size = { 100% 100% }
+
+				overlappingitembox = {
+					layoutpolicy_horizontal = expanding
+					layoutpolicy_vertical = preferred
+					spacing = 4
+					datamodel = "[GetGlobalList(Scope.GetFlagName)]"
+					item = {
+						bpm_resolution_alternative = {
+							visible = "[Not(GetScriptedGui('bpm_resolution_is_in_force').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('resolution', MakeScopeFlag(Scope.GetFlagName)).End))]"
+						}
 					}
 				}
 			}
@@ -344,6 +379,10 @@ types bpm_organizations_types {
 	type bpm_resolution_in_force = widget {
 		size = { @organization_list_row_width 50 }
 		tooltip = "BPM_CONTESTED_RESOLUTION_TT"
+
+		background = {
+			using = entry_bg_simple
+		}
 
 		bpm_debated_resolution_highlight = {}
 
@@ -360,6 +399,13 @@ types bpm_organizations_types {
 			elide = right
 			fontsize_min = 12
 			text = "BPM_RESOLUTION_NAME"
+		}
+
+		icon = {
+			visible = "[GetScriptedGui('bpm_resolution_is_fulfilled').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('resolution', MakeScopeFlag(Scope.GetFlagName)).End)]"
+			position = { 34 31 }
+			size = { 18 18 }
+			texture = "gfx/interface/icons/generic_icons/green_checkmark.dds"
 		}
 	}
 
@@ -439,7 +485,7 @@ types bpm_organizations_types {
 				spacing = 5
 
 				bpm_debate_change_text = {
-					visible = "[Not(GetScriptedGui('bpm_resolution_category_is_decided').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('resolution', MakeScopeFlag(Scope.GetFlagName)).End))]"
+					visible = "[Not(GetScriptedGui('bpm_resolution_or_alternative_is_in_force').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('resolution', MakeScopeFlag(Scope.GetFlagName)).End))]"
 					text = "BPM_DEBATE_PASS"
 				}
 
@@ -586,7 +632,7 @@ types bpm_organizations_types {
 
 	type bpm_organization_lobby = widget {
 		visible = "[GetScriptedGui('bpm_lobby_is_in_organization').IsShown(GuiScope.SetRoot(GetPlayer.MakeScope).AddScope('organization', ScriptContainer.MakeScope).AddScope('lobby', Scope.GetScriptContainer.MakeScope).End)]"
-		size = { 230 145 }
+		size = { 230 169 }
 		tooltip = "BPM_ORGANIZATION_LOBBY_TT"
 
 		background = {
@@ -611,6 +657,13 @@ types bpm_organizations_types {
 				size = { 0 20 }
 				align = hcenter|nobaseline
 				text = "BPM_ORGANIZATION_LOBBY_INFLUENCE"
+			}
+
+			textbox = {
+				layoutpolicy_horizontal = expanding
+				size = { 0 20 }
+				align = hcenter|nobaseline
+				text = "BPM_ORGANIZATION_LOBBY_APPROVAL"
 			}
 
 			textbox = {
